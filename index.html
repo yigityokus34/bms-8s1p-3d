@@ -433,7 +433,8 @@
 <!-- Discreet Screenshot Mode Floating Bar (only visible on hover in screenshot mode; never included in PNG download) -->
 <div id="screenshot-hud">
   <button class="shot-chip primary" onclick="downloadScreenshot()" title="Yüksek kaliteli, tamamen menüsüz PNG indir">📷 PNG İndir</button>
-  <button class="shot-chip" id="shot-bg-btn" onclick="cycleScreenshotBg()" title="Stüdyo arka plan rengini değiştir">☀️ Beyaz Fon</button>
+  <button class="shot-chip" id="shot-bg-btn" onclick="cycleScreenshotBg()" title="Stüdyo arka planını değiştir">🌙 Koyu Stüdyo</button>
+  <button class="shot-chip" id="shot-light-btn" onclick="cycleScreenshotLight()" title="Işık pozlamasını ayarla">💡 Işık: Dengeli</button>
   <button class="shot-chip" onclick="toggleScreenshotHudHide()" title="Windows ekran görüntüsü için bu çubuğu da gizle (H tuşuyla geri getir)">👁️ Gizle (H)</button>
   <button class="shot-chip exit" onclick="exitScreenshotMode()" title="Normal görünüme dön (ESC)">✕ Çık (ESC)</button>
 </div>
@@ -573,7 +574,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.00;
 container.appendChild(renderer.domElement);
 
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
@@ -584,14 +585,42 @@ controls.minDistance = 40;
 controls.maxPolarAngle = Math.PI * 0.92;
 controls.target.set(-5, 16, -5);
 
-// 360° Studio Lighting Rig (Normal + Extra Bright Screenshot Mode)
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.32);
+// Procedural Studio Softbox Environment Map (gives realistic specular reflections to metals & dark plastics)
+const studioEnvTex = (function buildStudioEnvMap() {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x161f2e);
+
+  const makePanel = (w, h, col, pos, look) => {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide })
+    );
+    m.position.set(...pos);
+    m.lookAt(...look);
+    envScene.add(m);
+  };
+  // Overhead main softbox + warm/cool side reflectors for crisp metallic & plastic highlights
+  makePanel(18, 18, 0xffffff, [0, 14, 0],     [0, 0, 0]);
+  makePanel(14,  8, 0xe8f3ff, [-14, 7, 10],   [0, 0, 0]);
+  makePanel(14,  8, 0xfff5e8, [14, 7, 8],     [0, 0, 0]);
+  makePanel(16,  7, 0xdbeafe, [0, 6, -15],    [0, 0, 0]);
+  makePanel(14, 14, 0x334155, [0, -12, 0],    [0, 0, 0]);
+
+  const rt = pmrem.fromScene(envScene, 0.04);
+  pmrem.dispose();
+  return rt.texture;
+})();
+scene.environment = studioEnvTex;
+
+// Balanced Studio Lighting Rig (preserves rich color saturation while illuminating every face)
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.04);
 scene.add(ambientLight);
 
-const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0x334155, 1.02);
+const hemiLight = new THREE.HemisphereLight(0xe2eeff, 0x1e293b, 0.42);
 scene.add(hemiLight);
 
-const dirLight = new THREE.DirectionalLight(0xffffff, 1.22);
+const dirLight = new THREE.DirectionalLight(0xfffdf8, 0.95);
 dirLight.position.set(140, 290, 180);
 dirLight.castShadow = true;
 dirLight.shadow.mapSize.set(2048, 2048);
@@ -602,29 +631,30 @@ dirLight.shadow.camera.bottom = -240;
 dirLight.shadow.camera.near = 50;
 dirLight.shadow.camera.far = 700;
 dirLight.shadow.bias = -0.0005;
+dirLight.shadow.radius = 3.5;
 scene.add(dirLight);
 
-const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.52);
+const fillLight = new THREE.DirectionalLight(0xbcd8ff, 0.28);
 fillLight.position.set(-180, 140, -160);
 scene.add(fillLight);
 
-const frontFillLight = new THREE.DirectionalLight(0xffffff, 0.42);
-frontFillLight.position.set(-150, 150, 240);
+const frontFillLight = new THREE.DirectionalLight(0xffffff, 0.15);
+frontFillLight.position.set(-150, 120, 240);
 scene.add(frontFillLight);
 
-const rightFillLight = new THREE.DirectionalLight(0xffffff, 0.36);
-rightFillLight.position.set(240, 140, 150);
+const rightFillLight = new THREE.DirectionalLight(0xfff7ed, 0.12);
+rightFillLight.position.set(240, 120, 140);
 scene.add(rightFillLight);
 
-const backFillLight = new THREE.DirectionalLight(0xffffff, 0.30);
-backFillLight.position.set(0, 160, -260);
+const backFillLight = new THREE.DirectionalLight(0xdbeafe, 0.12);
+backFillLight.position.set(0, 140, -250);
 scene.add(backFillLight);
 
-const bottomLight = new THREE.DirectionalLight(0xfef3c7, 0.44);
+const bottomLight = new THREE.DirectionalLight(0xfde68a, 0.22);
 bottomLight.position.set(0, -180, 50);
 scene.add(bottomLight);
 
-// Subtle workbench plane & grid
+// Subtle workbench plane & grid (normal mode) + soft Shadow-Catcher plane (screenshot mode)
 const benchGeo = new THREE.PlaneGeometry(1400, 1400);
 const benchMat = new THREE.MeshStandardMaterial({ color: 0x0d1524, roughness: 0.92, metalness: 0.08 });
 const bench = new THREE.Mesh(benchGeo, benchMat);
@@ -632,6 +662,14 @@ bench.rotation.x = -Math.PI / 2;
 bench.position.y = -0.5;
 bench.receiveShadow = true;
 scene.add(bench);
+
+const shadowCatcherMat = new THREE.ShadowMaterial({ opacity: 0.20 });
+const shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), shadowCatcherMat);
+shadowCatcher.rotation.x = -Math.PI / 2;
+shadowCatcher.position.y = -0.45;
+shadowCatcher.receiveShadow = true;
+shadowCatcher.visible = false;
+scene.add(shadowCatcher);
 
 const grid = new THREE.GridHelper(640, 32, 0x263854, 0x152136);
 grid.position.y = -0.3;
@@ -3575,77 +3613,84 @@ function setSceneView(viewMode) {
 applyExplodeFactor(1.0);
 
 // ============================================================================
-// 11C. SCREENSHOT MODE (PRODUCT ONLY + EXTRA 360° STUDIO LIGHTING)
+// 11C. SCREENSHOT MODE (PRODUCT ONLY + BALANCED STUDIO LIGHTING & CYCLORAMA)
 // ============================================================================
 let screenshotMode = false;
 let shotBgIdx = 0;
+let shotLightIdx = 0;
+
+function makeStudioBackdropTex(innerHex, outerHex) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(256, 240, 30, 256, 256, 360);
+  g.addColorStop(0, innerHex);
+  g.addColorStop(1, outerHex);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 512);
+  const tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
 const SHOT_BACKGROUNDS = [
-  { hex: 0xf8fafc, label: '☀️ Beyaz Fon' },
-  { hex: 0xe2e8f0, label: '🌤️ Açık Gri Fon' },
-  { hex: 0x1e293b, label: '🌙 Stüdyo Koyu' },
+  { tex: makeStudioBackdropTex('#253349', '#0f172a'), label: '🌙 Koyu Stüdyo' },
+  { tex: makeStudioBackdropTex('#eef2f7', '#cbd5e1'), label: '🌤️ Açık Stüdyo' },
+  { tex: makeStudioBackdropTex('#ffffff', '#f1f5f9'), label: '☀️ Saf Beyaz' },
+];
+const SHOT_LIGHT_LEVELS = [
+  { label: '💡 Işık: Dengeli',    exposure: 1.02, mult: 1.00 },
+  { label: '💡 Işık: Parlak',     exposure: 1.14, mult: 1.14 },
+  { label: '💡 Işık: Kontrastlı', exposure: 0.90, mult: 0.86 },
 ];
 const NORMAL_FOG = scene.fog;
 
-function applyStudioLighting(extraBright) {
-  if (extraBright) {
-    // High-key 360° softbox studio rig — zero dark faces, zero harsh shadows
-    ambientLight.intensity = 0.72;
-    hemiLight.color.setHex(0xffffff);
-    hemiLight.groundColor.setHex(0xe2e8f0);
-    hemiLight.intensity = 0.95;
+function applyStudioLighting(studioOn) {
+  if (studioOn) {
+    const lv = SHOT_LIGHT_LEVELS[shotLightIdx];
+    const m = lv.mult;
+    // Shadow-free 360° balanced studio rig: vivid saturated colors, zero washed-out blowout, zero shadows
+    ambientLight.intensity = 0.08 * m;
+    hemiLight.color.setHex(0xf8fafc);
+    hemiLight.groundColor.setHex(0x475569);
+    hemiLight.intensity = 0.50 * m;
 
-    dirLight.intensity = 1.10;
-    dirLight.castShadow = false; // No dark black shadow patches over components
-    fillLight.color.setHex(0xffffff);
-    fillLight.intensity = 0.80;
-    frontFillLight.intensity = 0.82;
-    rightFillLight.intensity = 0.75;
-    backFillLight.intensity = 0.70;
-    bottomLight.color.setHex(0xffffff);
-    bottomLight.intensity = 0.72;
+    dirLight.intensity = 0.92 * m;
+    dirLight.castShadow = false; // Zero shadows in screenshot mode
+    fillLight.color.setHex(0xe2eeff);
+    fillLight.intensity = 0.34 * m;
+    frontFillLight.intensity = 0.26 * m;
+    rightFillLight.intensity = 0.22 * m;
+    backFillLight.intensity = 0.22 * m;
+    bottomLight.color.setHex(0xf1f5f9);
+    bottomLight.intensity = 0.32 * m;
 
-    renderer.toneMappingExposure = 1.34;
-    // Slightly lift dark anodized aluminum, MOSFETs, holders & heatsink materials so nothing looks dark
-    MAT_BOX.aluDark.color.setHex(0x525c70);
-    MAT_BOX.aluLid.color.setHex(0x475166);
-    MAT_BOX.aluFin.color.setHex(0x3a4354);
-    MAT_BOX.rubberBlack.color.setHex(0x333945);
-    MAT.icBlack.color.setHex(0x2e3545);
-    dsgMosMat.color.setHex(0x2e3545);
-    MAT.darkPlastic.color.setHex(0x364054);
-    MAT.jstBlack.color.setHex(0x384152);
-    MAT.holder.color.setHex(0x333f54);
-    MAT.ferrite.color.setHex(0x424a59);
-    trafoMat.color.setHex(0x424a59);
+    renderer.toneMappingExposure = lv.exposure;
+    document.getElementById('shot-light-btn').innerText = lv.label;
   } else {
-    ambientLight.intensity = 0.32;
-    hemiLight.color.setHex(0xf0f9ff);
-    hemiLight.groundColor.setHex(0x334155);
-    hemiLight.intensity = 1.02;
+    ambientLight.intensity = 0.04;
+    hemiLight.color.setHex(0xe2eeff);
+    hemiLight.groundColor.setHex(0x1e293b);
+    hemiLight.intensity = 0.42;
 
-    dirLight.intensity = 1.22;
+    dirLight.intensity = 0.95;
     dirLight.castShadow = true;
-    fillLight.color.setHex(0xe0f2fe);
-    fillLight.intensity = 0.52;
-    frontFillLight.intensity = 0.42;
-    rightFillLight.intensity = 0.36;
-    backFillLight.intensity = 0.30;
-    bottomLight.color.setHex(0xfef3c7);
-    bottomLight.intensity = 0.44;
+    fillLight.color.setHex(0xbcd8ff);
+    fillLight.intensity = 0.28;
+    frontFillLight.intensity = 0.15;
+    rightFillLight.intensity = 0.12;
+    backFillLight.intensity = 0.12;
+    bottomLight.color.setHex(0xfde68a);
+    bottomLight.intensity = 0.22;
 
-    renderer.toneMappingExposure = 1.18;
-    MAT_BOX.aluDark.color.setHex(0x3b4252);
-    MAT_BOX.aluLid.color.setHex(0x2e3440);
-    MAT_BOX.aluFin.color.setHex(0x222731);
-    MAT_BOX.rubberBlack.color.setHex(0x18181b);
-    MAT.icBlack.color.setHex(0x171a21);
-    dsgMosMat.color.setHex(0x171a21);
-    MAT.darkPlastic.color.setHex(0x1e2430);
-    MAT.jstBlack.color.setHex(0x242933);
-    MAT.holder.color.setHex(0x1b2330);
-    MAT.ferrite.color.setHex(0x2b303a);
-    trafoMat.color.setHex(0x2b303a);
+    renderer.toneMappingExposure = 1.00;
   }
+}
+
+function applyShotBackground() {
+  const bg = SHOT_BACKGROUNDS[shotBgIdx];
+  scene.background = bg.tex;
+  document.getElementById('shot-bg-btn').innerText = bg.label;
 }
 
 function enterScreenshotMode() {
@@ -3654,10 +3699,9 @@ function enterScreenshotMode() {
   document.body.classList.remove('hud-hidden');
   bench.visible = false;
   grid.visible = false;
+  shadowCatcher.visible = false;
   scene.fog = null;
-  const bg = SHOT_BACKGROUNDS[shotBgIdx];
-  scene.background = new THREE.Color(bg.hex);
-  document.getElementById('shot-bg-btn').innerText = bg.label;
+  applyShotBackground();
   applyStudioLighting(true);
 }
 
@@ -3667,6 +3711,7 @@ function exitScreenshotMode() {
   document.body.classList.remove('screenshot-mode', 'hud-hidden');
   bench.visible = true;
   grid.visible = true;
+  shadowCatcher.visible = false;
   scene.fog = NORMAL_FOG;
   scene.background = new THREE.Color(0x0b1220);
   applyStudioLighting(false);
@@ -3674,9 +3719,12 @@ function exitScreenshotMode() {
 
 function cycleScreenshotBg() {
   shotBgIdx = (shotBgIdx + 1) % SHOT_BACKGROUNDS.length;
-  const bg = SHOT_BACKGROUNDS[shotBgIdx];
-  scene.background = new THREE.Color(bg.hex);
-  document.getElementById('shot-bg-btn').innerText = bg.label;
+  applyShotBackground();
+}
+
+function cycleScreenshotLight() {
+  shotLightIdx = (shotLightIdx + 1) % SHOT_LIGHT_LEVELS.length;
+  applyStudioLighting(true);
 }
 
 function toggleScreenshotHudHide() {
