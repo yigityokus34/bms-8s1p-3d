@@ -847,18 +847,69 @@ function buildHorizontalTO220(ax, ay, tabPointsSouth, groupArr, bodyMat) {
     pcbGroup.add(tvs);
   });
 
-  // SW301 Reset Tactile Button + J301 ARM10 + J303 ST-LINK + J302 UART along bottom edge
+  // SW301 Reset Tactile Button + realistic J301 ARM10 (2x5), J303 ST-LINK (1x5), J302 UART (1x4)
   const swBase = new THREE.Mesh(new THREE.BoxGeometry(6.0, 2.6, 6.0), MAT.steel);
   swBase.position.set(pcbX(71.0), PCB_TOP + 1.3, pcbZ(5.5));
   const swBtn = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 2.0, 14), MAT.icBlack);
   swBtn.position.set(pcbX(71.0), PCB_TOP + 3.2, pcbZ(5.5));
-  const j303 = new THREE.Mesh(new THREE.BoxGeometry(13.0, 5.5, 4.0), MAT.jstWhite);
-  j303.position.set(pcbX(57.5), PCB_TOP + 2.75, pcbZ(5.5));
-  const j301 = new THREE.Mesh(new THREE.BoxGeometry(8.0, 5.0, 5.0), MAT.jstBlack);
-  j301.position.set(pcbX(45.2), PCB_TOP + 2.5, pcbZ(6.0));
-  const j302 = new THREE.Mesh(new THREE.BoxGeometry(10.5, 4.8, 2.8), MAT.jstBlack);
-  j302.position.set(pcbX(118.5), PCB_TOP + 2.4, pcbZ(5.5));
-  pcbGroup.add(swBase, swBtn, j303, j301, j302);
+  pcbGroup.add(swBase, swBtn);
+
+  // J301: 2x5 1.27 mm ARM10 Black Shrouded Box Header with 10 gold pins + polarizing notch
+  const j301G = new THREE.Group();
+  j301G.position.set(pcbX(45.2), PCB_TOP, pcbZ(6.0));
+  const j301Base = new THREE.Mesh(new THREE.BoxGeometry(8.6, 1.2, 5.2), MAT.jstBlack);
+  j301Base.position.y = 0.6;
+  const j301Back = new THREE.Mesh(new THREE.BoxGeometry(8.6, 4.6, 0.7), MAT.jstBlack);
+  j301Back.position.set(0, 2.3, -2.25);
+  const j301FrontL = new THREE.Mesh(new THREE.BoxGeometry(3.1, 4.6, 0.7), MAT.jstBlack);
+  j301FrontL.position.set(-2.75, 2.3, 2.25);
+  const j301FrontR = new THREE.Mesh(new THREE.BoxGeometry(3.1, 4.6, 0.7), MAT.jstBlack);
+  j301FrontR.position.set(2.75, 2.3, 2.25);
+  const j301SideL = new THREE.Mesh(new THREE.BoxGeometry(0.7, 4.6, 5.2), MAT.jstBlack);
+  j301SideL.position.set(-3.95, 2.3, 0);
+  const j301SideR = j301SideL.clone(); j301SideR.position.x = 3.95;
+  j301G.add(j301Base, j301Back, j301FrontL, j301FrontR, j301SideL, j301SideR);
+  for (let c = 0; c < 5; c++) {
+    for (let r = 0; r < 2; r++) {
+      const pin = new THREE.Mesh(new THREE.BoxGeometry(0.38, 4.0, 0.38), MAT.gold);
+      pin.position.set((c - 2) * 1.27, 2.4, (r - 0.5) * 1.27);
+      j301G.add(pin);
+    }
+  }
+  pcbGroup.add(j301G);
+
+  // J303: 5-pin 2.54 mm White Shrouded ST-LINK Header with 5 gold square pins
+  const j303G = new THREE.Group();
+  j303G.position.set(pcbX(58.5), PCB_TOP, pcbZ(5.5));
+  const j303Base = new THREE.Mesh(new THREE.BoxGeometry(14.8, 1.4, 5.0), MAT.jstWhite);
+  j303Base.position.y = 0.7;
+  const j303Back = new THREE.Mesh(new THREE.BoxGeometry(14.8, 6.2, 0.9), MAT.jstWhite);
+  j303Back.position.set(0, 3.1, -2.05);
+  const j303SideL = new THREE.Mesh(new THREE.BoxGeometry(0.9, 6.2, 5.0), MAT.jstWhite);
+  j303SideL.position.set(-6.95, 3.1, 0);
+  const j303SideR = j303SideL.clone(); j303SideR.position.x = 6.95;
+  const j303Front = new THREE.Mesh(new THREE.BoxGeometry(14.8, 3.0, 0.8), MAT.jstWhite);
+  j303Front.position.set(0, 1.5, 2.1);
+  j303G.add(j303Base, j303Back, j303SideL, j303SideR, j303Front);
+  for (let i = 0; i < 5; i++) {
+    const pin = new THREE.Mesh(new THREE.BoxGeometry(0.64, 5.6, 0.64), MAT.gold);
+    pin.position.set((i - 2) * 2.54, 3.2, 0);
+    j303G.add(pin);
+  }
+  pcbGroup.add(j303G);
+
+  // J302: 4-pin 2.54 mm Male Pin Header (UART) — black spacer + 4 tall gold square pins
+  const j302G = new THREE.Group();
+  j302G.position.set(pcbX(118.5), PCB_TOP, pcbZ(5.5));
+  const j302Spacer = new THREE.Mesh(new THREE.BoxGeometry(10.2, 2.5, 2.54), MAT.jstBlack);
+  j302Spacer.position.y = 1.25;
+  j302G.add(j302Spacer);
+  for (let i = 0; i < 4; i++) {
+    const pin = new THREE.Mesh(new THREE.BoxGeometry(0.64, 8.2, 0.64), MAT.gold);
+    pin.position.set((i - 1.5) * 2.54, 4.1, 0);
+    j302G.add(pin);
+  }
+  pcbGroup.add(j302G);
 })();
 
 // R25 10 Ohm 10W Cement Precharge Resistor
@@ -903,66 +954,261 @@ const l401 = new THREE.Mesh(new THREE.BoxGeometry(6.5, 5.5, 6.5), MAT.ferrite);
 l401.position.set(pcbX(44.5), PCB_TOP + 2.75, pcbZ(25.5));
 pcbGroup.add(l401);
 
-// 3D Connectors on PCB (J202, J201, J203, J4, J501)
-function buildJSTConnector(pin1X, pin1Y, numPins, pitch, vertical, infoKey, plugColor) {
+// ============================================================================
+// REALISTIC 3D CONNECTORS (JST-XH 2.50mm, J4 2-PIN KELVIN, DB9-M SHIELDED CAN)
+// ============================================================================
+function buildRealisticJST(parentGroup, x, y, z, numPins, pitch, vertical, infoKey, options = {}) {
+  const {
+    shroudMat = MAT.jstBlack,
+    plugColor = 0xf4f1ea,
+    withPlug = true,
+    emptyFirstPin = false,
+    wireColors = null
+  } = options;
   const g = new THREE.Group();
-  const len = (numPins - 1) * pitch + 5.0;
-  const cx = vertical ? pin1X : pin1X + ((numPins - 1) * pitch) / 2;
-  const cy = vertical ? pin1Y + ((numPins - 1) * pitch) / 2 : pin1Y;
-  // PCB Header Shroud
-  const shroud = new THREE.Mesh(
-    new THREE.BoxGeometry(vertical ? 6.0 : len, 7.0, vertical ? len : 6.0),
-    MAT.jstBlack
-  );
-  shroud.position.set(pcbX(cx), PCB_TOP + 3.5, pcbZ(cy));
-  shroud.castShadow = true;
-  g.add(shroud);
-  // Mating JST-XH Plug plugged on top
-  const plug = new THREE.Mesh(
-    new THREE.BoxGeometry(vertical ? 5.2 : len - 1.2, 6.4, vertical ? len - 1.2 : 5.2),
-    new THREE.MeshStandardMaterial({ color: plugColor, roughness: 0.45 })
-  );
-  plug.position.set(pcbX(cx), PCB_TOP + 9.2, pcbZ(cy));
-  plug.castShadow = true;
-  g.add(plug);
-  pcbGroup.add(g);
-  registerClickable(shroud, infoKey);
-  registerClickable(plug, infoKey);
+  g.position.set(x, y, z);
+  if (vertical) g.rotation.y = -Math.PI / 2;
+
+  const span = (numPins - 1) * pitch;
+  const len = span + 5.0;
+  const depth = 5.8;
+  const wallT = 0.85;
+  const shH = 7.0;
+
+  // 1) Hollow 4-wall JST-XH PCB Receptacle Shroud (with front polarizing keying slots!)
+  const base = new THREE.Mesh(new THREE.BoxGeometry(len, 1.3, depth), shroudMat);
+  base.position.y = 0.65; base.castShadow = true;
+  const backW = new THREE.Mesh(new THREE.BoxGeometry(len, shH, wallT), shroudMat);
+  backW.position.set(0, shH / 2, -depth / 2 + wallT / 2); backW.castShadow = true;
+  const sideL = new THREE.Mesh(new THREE.BoxGeometry(wallT, shH, depth), shroudMat);
+  sideL.position.set(-len / 2 + wallT / 2, shH / 2, 0);
+  const sideR = sideL.clone(); sideR.position.x = len / 2 - wallT / 2;
+  // Front wall split with two classic JST-XH keying notch cutouts
+  const fLow = new THREE.Mesh(new THREE.BoxGeometry(len, 2.2, wallT), shroudMat);
+  fLow.position.set(0, 1.1, depth / 2 - wallT / 2);
+  const fMid = new THREE.Mesh(new THREE.BoxGeometry(len * 0.56, shH - 2.2, wallT), shroudMat);
+  fMid.position.set(0, 2.2 + (shH - 2.2) / 2, depth / 2 - wallT / 2);
+  const fEndL = new THREE.Mesh(new THREE.BoxGeometry(len * 0.14, shH - 2.2, wallT), shroudMat);
+  fEndL.position.set(-len * 0.43, 2.2 + (shH - 2.2) / 2, depth / 2 - wallT / 2);
+  const fEndR = fEndL.clone(); fEndR.position.x = len * 0.43;
+  g.add(base, backW, sideL, sideR, fLow, fMid, fEndL, fEndR);
+
+  // Actual square metallic header pins standing inside the receptacle!
+  for (let i = 0; i < numPins; i++) {
+    const px = -span / 2 + i * pitch;
+    const pin = new THREE.Mesh(new THREE.BoxGeometry(0.64, 5.4, 0.64), MAT.steel);
+    pin.position.set(px, 3.2, 0);
+    g.add(pin);
+  }
+
+  // 2) Mating JST-XH Cable Plug (XHP housing with molded rib dividers, latches & visible metal crimps)
+  if (withPlug) {
+    const plugMat = new THREE.MeshStandardMaterial({ color: plugColor, roughness: 0.42, metalness: 0.04 });
+    const plugLen = span + 3.2;
+    const plugD = 4.0;
+    const plugH = 7.4;
+    const plugBaseY = 4.2;
+
+    const plugBody = new THREE.Mesh(new THREE.BoxGeometry(plugLen, plugH, plugD), plugMat);
+    plugBody.position.set(0, plugBaseY + plugH / 2, 0);
+    plugBody.castShadow = true;
+    g.add(plugBody);
+
+    // Top flange lip & side grip ribs
+    const topFlange = new THREE.Mesh(new THREE.BoxGeometry(plugLen + 1.2, 1.1, plugD + 1.0), plugMat);
+    topFlange.position.set(0, plugBaseY + plugH - 0.55, 0);
+    g.add(topFlange);
+
+    // Polarizing front latch ribs fitting into the shroud slots
+    [-plugLen * 0.34, plugLen * 0.34].forEach(lx => {
+      const latch = new THREE.Mesh(new THREE.BoxGeometry(1.4, 4.6, 0.85), plugMat);
+      latch.position.set(lx, plugBaseY + 3.4, plugD / 2 + 0.3);
+      g.add(latch);
+    });
+
+    // Individual molded cavity divider ribs, dark wire sockets, metallic crimp windows & wire collars
+    for (let i = 0; i < numPins; i++) {
+      const px = -span / 2 + i * pitch;
+      // Front inspection window showing shiny tin crimp terminal inside!
+      const winDark = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.2, 0.35), MAT.darkPlastic);
+      winDark.position.set(px, plugBaseY + 4.4, plugD / 2 + 0.05);
+      g.add(winDark);
+      if (!(emptyFirstPin && i === 0)) {
+        const crimp = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.6, 0.42), MAT.nickel);
+        crimp.position.set(px, plugBaseY + 4.4, plugD / 2 + 0.08);
+        g.add(crimp);
+        // Wire entry boot collar on top of plug
+        const wCol = (wireColors && wireColors[i]) ? wireColors[i] : 0x64748b;
+        const collar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.82, 0.92, 1.6, 10),
+          new THREE.MeshStandardMaterial({ color: wCol, roughness: 0.45 })
+        );
+        collar.position.set(px, plugBaseY + plugH + 0.7, 0);
+        g.add(collar);
+      } else {
+        // Empty NC cavity hole visible on top
+        const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.5, 10), MAT.darkPlastic);
+        hole.position.set(px, plugBaseY + plugH + 0.05, 0);
+        g.add(hole);
+      }
+      // Molded divider rib between adjacent pins
+      if (i < numPins - 1) {
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.8, 0.55), plugMat);
+        rib.position.set(px + pitch / 2, plugBaseY + 4.8, plugD / 2 + 0.12);
+        g.add(rib);
+      }
+    }
+    registerClickable(plugBody, infoKey);
+  }
+
+  parentGroup.add(g);
+  registerClickable(base, infoKey);
+  registerClickable(backW, infoKey);
+  return g;
 }
-// J202: 9-pin Share Bus Active Balancing (Pin 1 at X=15.5, Y=5.5 -> Pin 9 at X=35.5)
-buildJSTConnector(15.5, 5.5, 9, 2.50, false, 'J202', 0xf3e8ff);
-// J201: 9-pin AFE Cell Sense (Pin 1 NC at X=88.5, Y=5.5 -> Pin 9 CELL_8 at X=108.5)
-buildJSTConnector(88.5, 5.5, 9, 2.50, false, 'J201', 0xe0f2fe);
-// J203: 6-pin 3x NTC (Pin 1 at X=5.5, Y=19.0 -> Pin 6 at Y=31.5)
-buildJSTConnector(5.5, 19.0, 6, 2.50, true, 'J203', 0xdcfce7);
 
-// J4: 2-pin 2.54mm Kelvin Sense Header (Rev 3.23 location: right below J1_BAT_N, X≈10.2, Y≈59.6)
-// Left pin = Pin 2 (K2N -> Bat-), Right pin = Pin 1 (K2P -> BMS side)
-const j4Housing = new THREE.Mesh(new THREE.BoxGeometry(6.2, 7.5, 3.6), MAT.jstBlack);
-j4Housing.position.set(pcbX(10.2), PCB_TOP + 3.75, pcbZ(59.6));
-j4Housing.castShadow = true;
-pcbGroup.add(j4Housing);
-registerClickable(j4Housing, 'J4');
+// Helper: Realistic Right-Angle Shielded DB9-Male Connector + Mating Cable Hood
+function buildRealisticDB9(parentGroup, x, y, z, infoKey, withMatingHood, hoodParent) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
 
-// J501: Right-angle Shielded DB9 Male CAN Connector (Right edge X=149..168, Y=52)
-const db9Group = new THREE.Group();
-db9Group.position.set(pcbX(154.0), PCB_TOP + 6.5, pcbZ(52.0));
-const db9Body = new THREE.Mesh(new THREE.BoxGeometry(13.0, 12.6, 30.8), MAT.darkPlastic);
-db9Body.castShadow = true;
-db9Group.add(db9Body);
-const db9Shield = new THREE.Mesh(new THREE.BoxGeometry(8.5, 11.4, 24.0), MAT.steel);
-db9Shield.position.x = 8.5;
-db9Group.add(db9Shield);
-// Mating DB9 Hood
-const db9Hood = new THREE.Mesh(new THREE.BoxGeometry(24.0, 14.0, 29.0), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 }));
-db9Hood.position.x = 22.0;
-db9Hood.castShadow = true;
-layerGroups.can.add(db9Hood);
-db9Hood.position.set(pcbX(154.0) + 22.0, PCB_TOP + 6.5, pcbZ(52.0));
-pcbGroup.add(db9Group);
-registerClickable(db9Body, 'J501');
-registerClickable(db9Shield, 'J501');
-registerClickable(db9Hood, 'J501');
+  // Rear black right-angle body housing
+  const rearBody = new THREE.Mesh(new THREE.BoxGeometry(11.5, 12.2, 24.4), MAT.darkPlastic);
+  rearBody.position.set(-1.0, 0, 0); rearBody.castShadow = true;
+  g.add(rearBody);
+
+  // Stamped steel mounting flange plate (height 12.6, width 30.8 mm along Z)
+  const flange = new THREE.Mesh(new THREE.BoxGeometry(1.6, 12.6, 30.8), MAT.steel);
+  flange.position.set(5.4, 0, 0); flange.castShadow = true;
+  g.add(flange);
+
+  // 2 Metal mounting ears with 4-40 hex jackscrew standoffs (Z = ±12.5 mm)
+  [-12.5, 12.5].forEach(ez => {
+    const standoff = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 5.2, 6), MAT.nickel);
+    standoff.rotation.z = Math.PI / 2;
+    standoff.position.set(8.2, 0, ez);
+    g.add(standoff);
+  });
+
+  // Actual Trapezoidal D-Sub Metallic Shell (ExtrudeGeometry)
+  const dShape = new THREE.Shape();
+  dShape.moveTo(-8.2,  4.0);
+  dShape.lineTo( 8.2,  4.0);
+  dShape.lineTo( 7.0, -4.0);
+  dShape.lineTo(-7.0, -4.0);
+  dShape.closePath();
+  const dGeo = new THREE.ExtrudeGeometry(dShape, { depth: 6.2, bevelEnabled: true, bevelSize: 0.35, bevelThickness: 0.35, bevelSegments: 2 });
+  const dShell = new THREE.Mesh(dGeo, MAT.steel);
+  dShell.rotation.y = Math.PI / 2;
+  dShell.position.set(6.0, 0, 0);
+  dShell.castShadow = true;
+  g.add(dShell);
+
+  // Inner dark insulator + 9 gold-plated DB9 pins (5 top row, 4 bottom row)
+  const ins = new THREE.Mesh(new THREE.BoxGeometry(5.6, 6.4, 13.8), MAT.icBlack);
+  ins.position.set(9.1, 0, 0);
+  g.add(ins);
+  for (let i = 0; i < 5; i++) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 4.5, 8), MAT.gold);
+    p.rotation.z = Math.PI / 2; p.position.set(11.6, 1.4, (i - 2) * 2.77);
+    g.add(p);
+  }
+  for (let i = 0; i < 4; i++) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 4.5, 8), MAT.gold);
+    p.rotation.z = Math.PI / 2; p.position.set(11.6, -1.4, (i - 1.5) * 2.77);
+    g.add(p);
+  }
+
+  parentGroup.add(g);
+  registerClickable(rearBody, infoKey);
+  registerClickable(flange, infoKey);
+  registerClickable(dShell, infoKey);
+
+  // Sculpted Mating DB9 Cable Backshell Hood + Knurled Thumbscrews + Ribbed Strain-Relief Boot
+  if (withMatingHood && hoodParent) {
+    const hG = new THREE.Group();
+    hG.position.set(x + 12.2, y, z);
+    const hoodMat = new THREE.MeshStandardMaterial({ color: 0x2b3545, roughness: 0.48, metalness: 0.22 });
+    // Front collar mating over flange
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(5.5, 13.8, 31.4), hoodMat);
+    collar.position.x = 2.75; collar.castShadow = true;
+    // Tapered rear shell (trapezoidal prism via scaled cylinder/box layers)
+    const midShell = new THREE.Mesh(new THREE.BoxGeometry(11.5, 12.6, 25.0), hoodMat);
+    midShell.position.x = 11.0; midShell.castShadow = true;
+    const backShell = new THREE.Mesh(new THREE.BoxGeometry(8.0, 10.6, 16.0), hoodMat);
+    backShell.position.x = 19.5; backShell.castShadow = true;
+    hG.add(collar, midShell, backShell);
+
+    // 2 Knurled thumbscrews on top/bottom (±Z)
+    [-12.5, 12.5].forEach(sz => {
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 16, 10), MAT.steel);
+      shaft.rotation.z = Math.PI / 2; shaft.position.set(9.0, 0, sz);
+      const knob = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 7.5, 16), MAT.darkPlastic);
+      knob.rotation.z = Math.PI / 2; knob.position.set(18.5, 0, sz);
+      hG.add(shaft, knob);
+    });
+
+    // Ribbed black rubber strain-relief boot where the CAN cable exits
+    for (let r = 0; r < 4; r++) {
+      const rad = 4.6 - r * 0.45;
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, 1.5, 16), MAT.darkPlastic);
+      ring.rotation.z = Math.PI / 2;
+      ring.position.set(24.5 + r * 2.2, 0, 0);
+      hG.add(ring);
+    }
+    hoodParent.add(hG);
+    registerClickable(collar, infoKey);
+    registerClickable(midShell, infoKey);
+  }
+}
+
+// J202: 9-pin JST-XH Active Balancing (Pin 1 at X=15.5 .. Pin 9 at X=35.5, center X=25.5, Y=5.5)
+buildRealisticJST(pcbGroup, pcbX(25.5), PCB_TOP, pcbZ(5.5), 9, 2.50, false, 'J202', {
+  shroudMat: MAT.jstBlack, plugColor: 0xf3e8ff, withPlug: true,
+  wireColors: [0x9333ea, 0xa855f7, 0xc084fc, 0xd946ef, 0xe879f9, 0xc026d3, 0xa21caf, 0xd8b4fe, 0xf0abfc]
+});
+// J201: 9-pin JST-XH AFE Cell Sense (Pin 1 NC at X=88.5 .. Pin 9 at X=108.5, center X=98.5, Y=5.5)
+buildRealisticJST(pcbGroup, pcbX(98.5), PCB_TOP, pcbZ(5.5), 9, 2.50, false, 'J201', {
+  shroudMat: MAT.jstBlack, plugColor: 0xe0f2fe, withPlug: true, emptyFirstPin: true,
+  wireColors: [0xef4444, 0x38bdf8, 0x0ea5e9, 0x3b82f6, 0x2563eb, 0x60a5fa, 0x0284c7, 0x0369a1, 0x1d4ed8]
+});
+// J203: 6-pin JST-XH 3x NTC (Pin 1 at Y=19.0 .. Pin 6 at Y=31.5, center X=5.5, Y=25.25)
+buildRealisticJST(pcbGroup, pcbX(5.5), PCB_TOP, pcbZ(25.25), 6, 2.50, true, 'J203', {
+  shroudMat: MAT.jstBlack, plugColor: 0xdcfce7, withPlug: true,
+  wireColors: [0x22c55e, 0xe2e8f0, 0x10b981, 0xe2e8f0, 0x4ade80, 0xe2e8f0]
+});
+
+// J4: Realistic 2-pin 2.54mm Kelvin Sense Header + Mating Black DuPont Plug (Rev 3.23: X=10.2, Y=59.6)
+(function buildRealisticJ4() {
+  const g = new THREE.Group();
+  g.position.set(pcbX(10.2), PCB_TOP, pcbZ(59.6));
+  // PCB black pin-header wafer + 2 visible gold posts
+  const wafer = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.2, 2.8), MAT.jstBlack);
+  wafer.position.y = 1.1;
+  g.add(wafer);
+  [-1.27, 1.27].forEach(px => {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.64, 5.2, 0.64), MAT.gold);
+    post.position.set(px, 2.8, 0);
+    g.add(post);
+  });
+  // Mating 2-pin female black DuPont plug seated on top with silver crimp windows & orange/yellow boots
+  const plug = new THREE.Mesh(new THREE.BoxGeometry(5.4, 6.4, 2.8), MAT.darkPlastic);
+  plug.position.y = 6.2; plug.castShadow = true;
+  g.add(plug);
+  [[-1.27, 0xfacc15], [1.27, 0xf97316]].forEach(([px, col]) => {
+    const crimp = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.6, 0.4), MAT.nickel);
+    crimp.position.set(px, 6.6, 1.35);
+    const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.72, 1.5, 10), new THREE.MeshStandardMaterial({ color: col, roughness: 0.45 }));
+    boot.position.set(px, 10.0, 0);
+    g.add(crimp, boot);
+  });
+  pcbGroup.add(g);
+  registerClickable(wafer, 'J4');
+  registerClickable(plug, 'J4');
+})();
+
+// J501: Realistic Right-Angle Shielded DB9-Male CAN Connector + Sculpted Mating Hood
+buildRealisticDB9(pcbGroup, pcbX(154.0), PCB_TOP + 6.5, pcbZ(52.0), 'J501', true, layerGroups.can);
 
 // ============================================================================
 // 4. 8S1P LiFePO4 BATTERY PACK (8 × Lithium Werks / A123 ANR26650M1-B)
@@ -2340,157 +2586,293 @@ boxedRoot.add(boxLayerCase, boxLayerCells, boxLayerBMS, boxLayerLid, boxWiresGro
   [frontW, backW, leftW, rightW, botRim, specPlate].forEach(m => registerClickable(m, 'box_case'));
 })();
 
-// --- KATMAN 2: 8S1P HÜCRE PAKETİ (Kompakt 4x2 Dikey Aviyonik Modül) ---
+// --- KATMAN 2: 8S1P HÜCRE PAKETİ + R_SH1 (0,1 mΩ ŞÖNT) + F_MAIN (125 A SİGORTA) ---
+// Exact 9 series tap coordinates (B0..B8) on top of the 4x2 boxed cell module
+const boxTapCoords = [];
 (function buildBoxedCells() {
-  // Base Y=0 inside boxLayerCells -> sits inside case at Y=10
-  const modW = 148, modD = 94, cellH = 65;
+  const modW = 140, modD = 90, cellH = 65;
+  // Offset cell pack slightly right (+8 mm X) so the left shelf cleanly holds R_SH1 (0.1 mΩ) & F_MAIN (125A) inside the 186mm case!
+  const packOffX = 8;
+
   // Bottom & Top dark insulating spacer frames
   const botFrame = new THREE.Mesh(new THREE.BoxGeometry(modW, 6, modD), MAT.holder);
-  botFrame.position.y = 3; botFrame.castShadow = true;
+  botFrame.position.set(packOffX, 3, 0); botFrame.castShadow = true;
   const topFrame = new THREE.Mesh(new THREE.BoxGeometry(modW, 6, modD), MAT.holder);
-  topFrame.position.y = cellH - 1; topFrame.castShadow = true;
+  topFrame.position.set(packOffX, cellH - 1, 0); topFrame.castShadow = true;
   boxLayerCells.add(botFrame, topFrame);
 
   // Brushed aluminum compression side plates (like reference image)
   const sideF = new THREE.Mesh(new THREE.BoxGeometry(modW + 2, 24, 2.5), MAT_BOX.aluBand);
-  sideF.position.set(0, cellH / 2, modD / 2 + 0.8);
+  sideF.position.set(packOffX, cellH / 2, modD / 2 + 0.8);
   const sideB = sideF.clone(); sideB.position.z = -modD / 2 - 0.8;
   const sideL = new THREE.Mesh(new THREE.BoxGeometry(2.5, 24, modD + 2), MAT_BOX.aluBand);
-  sideL.position.set(-modW / 2 - 0.8, cellH / 2, 0);
-  const sideR = sideL.clone(); sideR.position.x = modW / 2 + 0.8;
+  sideL.position.set(packOffX - modW / 2 - 0.8, cellH / 2, 0);
+  const sideR = sideL.clone(); sideR.position.x = packOffX + modW / 2 + 0.8;
   boxLayerCells.add(sideF, sideB, sideL, sideR);
 
-  // Orange center compression strap (matching reference render)
-  const strapTop = new THREE.Mesh(new THREE.BoxGeometry(6, 2.2, modD + 5), MAT_BOX.strapOrange);
-  strapTop.position.set(0, cellH + 3.2, 0);
-  const strapF = new THREE.Mesh(new THREE.BoxGeometry(6, cellH + 5, 2.2), MAT_BOX.strapOrange);
-  strapF.position.set(0, cellH / 2 + 1, modD / 2 + 2.4);
+  // Orange center compression strap
+  const strapTop = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.2, modD + 5), MAT_BOX.strapOrange);
+  strapTop.position.set(packOffX, cellH + 3.2, 0);
+  const strapF = new THREE.Mesh(new THREE.BoxGeometry(5.5, cellH + 5, 2.2), MAT_BOX.strapOrange);
+  strapF.position.set(packOffX, cellH / 2 + 1, modD / 2 + 2.4);
   const strapB = strapF.clone(); strapB.position.z = -modD / 2 - 2.4;
   boxLayerCells.add(strapTop, strapF, strapB);
 
-  // 8 upright ANR26650M1-B cylindrical cells in 4x2 matrix (pitch X=34, Z=40)
-  const xs = [-51, -17, 17, 51];
-  const zs = [-20, 20];
-  let idx = 0;
-  for (let r = 0; r < 2; r++) {
-    for (let c = 0; c < 4; c++) {
-      idx++;
-      const cx = xs[c], cz = zs[r];
-      const cyl = new THREE.Mesh(
-        new THREE.CylinderGeometry(13, 13, cellH, 24),
-        new THREE.MeshStandardMaterial({ map: makeCellWrapTexture(idx), roughness: 0.42, metalness: 0.18 })
-      );
-      cyl.position.set(cx, cellH / 2 + 1, cz);
-      cyl.castShadow = true;
-      boxLayerCells.add(cyl);
-      registerClickable(cyl, `cell_${idx}`);
-
-      // Top polarity cap (alternating + / -)
-      const topPos = ((r + c) % 2 === 0);
-      if (topPos) {
-        const rr = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 11.5, 0.8, 20), MAT.redPlastic);
-        rr.position.set(cx, cellH + 2.2, cz);
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.8, 2.0, 20), MAT.nickel);
-        cap.position.set(cx, cellH + 3.2, cz);
-        boxLayerCells.add(rr, cap);
-      } else {
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(11.0, 11.0, 1.0, 20), MAT.nickel);
-        cap.position.set(cx, cellH + 2.5, cz);
-        boxLayerCells.add(cap);
-      }
-    }
-  }
-
-  // Top copper/nickel series busbars connecting pairs
-  const busPairs = [
-    [[-51, -20], [-17, -20]],
-    [[17, -20],  [51, -20]],
-    [[-17, 20],  [17, 20]],
-    [[51, -20],  [51, 20]],
+  // 8 upright ANR26650M1-B cylindrical cells in serpentine 4x2 series chain:
+  // Front row (Z=+20): H1 (-42), H2 (-10), H3 (+22), H4 (+54)
+  // Back row  (Z=-20): H8 (-42), H7 (-10), H6 (+22), H5 (+54)
+  const cellGrid = [
+    { id: 1, x: -42, z:  20, topPos: false }, // B0 (-) on top
+    { id: 2, x: -10, z:  20, topPos: true  },
+    { id: 3, x:  22, z:  20, topPos: false },
+    { id: 4, x:  54, z:  20, topPos: true  },
+    { id: 5, x:  54, z: -20, topPos: false },
+    { id: 6, x:  22, z: -20, topPos: true  },
+    { id: 7, x: -10, z: -20, topPos: false },
+    { id: 8, x: -42, z: -20, topPos: true  }, // B8 (+) on top
   ];
-  busPairs.forEach(([a, b]) => {
-    const dx = b[0] - a[0], dz = b[1] - a[1];
-    const len = Math.hypot(dx, dz) + 14;
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(dx) > 1 ? len : 14, 2.0, Math.abs(dz) > 1 ? len : 14), MAT.copper);
-    bar.position.set((a[0] + b[0]) / 2, cellH + 4.4, (a[1] + b[1]) / 2);
+  cellGrid.forEach(c => {
+    const cyl = new THREE.Mesh(
+      new THREE.CylinderGeometry(13, 13, cellH, 24),
+      new THREE.MeshStandardMaterial({ map: makeCellWrapTexture(c.id), roughness: 0.42, metalness: 0.18 })
+    );
+    cyl.position.set(c.x, cellH / 2 + 1, c.z);
+    cyl.castShadow = true;
+    boxLayerCells.add(cyl);
+    registerClickable(cyl, `cell_${c.id}`);
+
+    if (c.topPos) {
+      const rr = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 11.5, 0.8, 20), MAT.redPlastic);
+      rr.position.set(c.x, cellH + 2.2, c.z);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.8, 2.0, 20), MAT.nickel);
+      cap.position.set(c.x, cellH + 3.2, c.z);
+      boxLayerCells.add(rr, cap);
+    } else {
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(11.0, 11.0, 1.0, 20), MAT.nickel);
+      cap.position.set(c.x, cellH + 2.5, c.z);
+      boxLayerCells.add(cap);
+    }
+  });
+
+  // Top copper series busbars (B2: H2-H3, B4: H4-H5, B6: H6-H7) + Bottom busbar tap risers (B1, B3, B5, B7)
+  function addTopBus(x1, z1, x2, z2) {
+    const dx = x2 - x1, dz = z2 - z1;
+    const len = Math.hypot(dx, dz) + 13;
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(dx) > 1 ? len : 13, 2.2, Math.abs(dz) > 1 ? len : 13), MAT.copper);
+    bar.position.set((x1 + x2) / 2, cellH + 4.4, (z1 + z2) / 2);
     bar.castShadow = true;
     boxLayerCells.add(bar);
     registerClickable(bar, 'box_cells');
-  });
+  }
+  addTopBus(-10,  20,  22,  20); // B2 (H2+ <-> H3-)
+  addTopBus( 54,  20,  54, -20); // B4 (H4+ <-> H5-)
+  addTopBus( 22, -20, -10, -20); // B6 (H6+ <-> H7-)
 
-  // Pack Main Output Tabs B0 (-) Left-Front, B8 (+) Left-Back + 3 NTC beads with Kapton
-  const tabNeg = new THREE.Mesh(new THREE.BoxGeometry(16, 4, 16), MAT.copper);
-  tabNeg.position.set(-51, cellH + 5, 20);
-  const tabPos = new THREE.Mesh(new THREE.BoxGeometry(16, 4, 16), MAT.copper);
-  tabPos.position.set(-51, cellH + 5, -20);
+  // Main Output Copper Terminal Pads: B0 (-) at (-42, +20), B8 (+) at (-42, -20)
+  const tabNeg = new THREE.Mesh(new THREE.BoxGeometry(15, 3.2, 15), MAT.copper);
+  tabNeg.position.set(-42, cellH + 4.6, 20);
+  const tabPos = new THREE.Mesh(new THREE.BoxGeometry(15, 3.2, 15), MAT.copper);
+  tabPos.position.set(-42, cellH + 4.6, -20);
   boxLayerCells.add(tabNeg, tabPos);
 
-  [[-51, 0], [0, 0], [51, 0]].forEach(([nx, nz]) => {
-    const tape = new THREE.Mesh(new THREE.BoxGeometry(11, 0.8, 15), MAT.kapton);
-    tape.position.set(nx, cellH + 3.8, nz);
-    boxLayerCells.add(tape);
+  // Define all 9 sense/balance tap solder pads on top of the cell deck (B0..B8)
+  const tapDefs = [
+    [-42,  20], // B0 (0.0V)
+    [-26,  35], // B1 (3.3V riser from bottom H1-H2)
+    [  6,  20], // B2 (6.6V top busbar)
+    [ 38,  35], // B3 (9.9V riser from bottom H3-H4)
+    [ 54,   0], // B4 (13.2V top busbar)
+    [ 38, -35], // B5 (16.5V riser from bottom H5-H6)
+    [  6, -20], // B6 (19.8V top busbar)
+    [-26, -35], // B7 (23.1V riser from bottom H7-H8)
+    [-42, -20], // B8 (26.4V)
+  ];
+  tapDefs.forEach(([tx, tz], i) => {
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(5.0, 2.6, 5.0), MAT.gold);
+    pad.position.set(tx, cellH + 5.2, tz);
+    boxLayerCells.add(pad);
+    boxTapCoords.push([tx, cellH + 6.4, tz]);
   });
 
-  [botFrame, topFrame, sideF, sideB, sideL, sideR].forEach(m => registerClickable(m, 'box_cells'));
+  // 3 NTC beads + amber Kapton tape on H1, H4-5 center, and H8
+  [[-42, 2], [22, 0], [-10, -2]].forEach(([nx, nz]) => {
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(1.7, 10, 10), MAT.icBlack);
+    bead.position.set(nx, cellH + 4.2, nz);
+    const tape = new THREE.Mesh(new THREE.BoxGeometry(10, 0.7, 14), MAT.kapton);
+    tape.position.set(nx, cellH + 4.6, nz);
+    boxLayerCells.add(bead, tape);
+    registerClickable(tape, 'J203');
+  });
+
+  // --- INTEGRATED LEFT SIDE SHELF: REAL R_SH1 (0,1 mΩ SHUNT) & F_MAIN (125 A MIDI FUSE) ---
+  const shelf = new THREE.Mesh(new THREE.BoxGeometry(24, 4, modD), MAT.holder);
+  shelf.position.set(-74, cellH - 8, 0); shelf.castShadow = true;
+  boxLayerCells.add(shelf);
+
+  // 1) REAL R_SH1 (0.1 mΩ BAS-M-R0001-AE-5.0 Shunt) on Front-Left Shelf (X=-74, Z=+20)
+  const bShG = new THREE.Group();
+  bShG.position.set(-74, cellH - 6, 20);
+  const bShBase = new THREE.Mesh(new THREE.BoxGeometry(20, 4.5, 34), MAT.darkPlastic);
+  bShBase.position.y = 2.25; bShBase.castShadow = true;
+  const bShBat = new THREE.Mesh(new THREE.BoxGeometry(13, 6.5, 10), MAT.copper);
+  bShBat.position.set(0, 7.5, 10);
+  const bShBms = new THREE.Mesh(new THREE.BoxGeometry(13, 6.5, 10), MAT.copper);
+  bShBms.position.set(0, 7.5, -10);
+  const bShMang = new THREE.Mesh(new THREE.BoxGeometry(10, 3.2, 12), new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.75, roughness: 0.4 }));
+  bShMang.position.set(0, 7.5, 0);
+  [-10, 10].forEach(z => {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.0, 4, 6), MAT.steel);
+    b.position.set(0, 12.2, z); bShG.add(b);
+  });
+  // Gold Kelvin sense screws (K2N front, K2P back)
+  [-6, 6].forEach(z => {
+    const k = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 2.6, 10), MAT.gold);
+    k.position.set(5.5, 11.5, z); bShG.add(k);
+  });
+  bShG.add(bShBase, bShBat, bShBms, bShMang);
+  boxLayerCells.add(bShG);
+  [bShBase, bShBat, bShBms, bShMang].forEach(m => registerClickable(m, 'R_SH1'));
+
+  // Heavy 10 mm² black jumper strap: Cell B0 (-) [-42, +20] -> R_SH1 Battery Terminal [-74, +30]
+  const b0ToShuntCurve = buildFilletPath([
+    [-42, cellH + 5.5, 20],
+    [-42, cellH + 8.5, 30],
+    [-74, cellH + 8.5, 30],
+    [-74, cellH + 3.0, 30],
+  ], 4.0);
+  const b0ToShuntMesh = new THREE.Mesh(new THREE.TubeGeometry(b0ToShuntCurve, 24, 2.3, 10, false), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42 }));
+  boxLayerCells.add(b0ToShuntMesh);
+  registerClickable(b0ToShuntMesh, 'R_SH1');
+
+  // 2) REAL F_MAIN (125 A MIDI Fuse in Holder) on Back-Left Shelf (X=-74, Z=-22)
+  const bFG = new THREE.Group();
+  bFG.position.set(-74, cellH - 6, -22);
+  const bFBase = new THREE.Mesh(new THREE.BoxGeometry(19, 6.5, 36), MAT.darkPlastic);
+  bFBase.position.y = 3.25; bFBase.castShadow = true;
+  const bFBody = new THREE.Mesh(new THREE.BoxGeometry(10, 6.5, 16), MAT.redPlastic);
+  bFBody.position.set(0, 9.2, 0); bFBody.castShadow = true;
+  [-11, 11].forEach(z => {
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 5.5, 6), MAT.steel);
+    st.position.set(0, 9.2, z); bFG.add(st);
+  });
+  bFG.add(bFBase, bFBody);
+  boxLayerCells.add(bFG);
+  [bFBase, bFBody].forEach(m => registerClickable(m, 'F_MAIN'));
+
+  // Heavy 10 mm² red jumper strap: Cell B8 (+) [-42, -20] -> F_MAIN Rear Stud [-74, -33]
+  const b8ToFuseCurve = buildFilletPath([
+    [-42, cellH + 5.5, -20],
+    [-42, cellH + 8.5, -33],
+    [-74, cellH + 8.5, -33],
+    [-74, cellH + 4.0, -33],
+  ], 4.0);
+  const b8ToFuseMesh = new THREE.Mesh(new THREE.TubeGeometry(b8ToFuseCurve, 24, 2.3, 10, false), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.42 }));
+  boxLayerCells.add(b8ToFuseMesh);
+  registerClickable(b8ToFuseMesh, 'F_MAIN');
+
+  [botFrame, topFrame, sideF, sideB, sideL, sideR, shelf].forEach(m => registerClickable(m, 'box_cells'));
 })();
 
-// --- KATMAN 3: BMS REV 3.23 KARTI (160×110 mm) + YAN BAKIR BARALAR ---
+// --- KATMAN 3: BMS REV 3.23 KARTI (160×110 mm — BİREBİR TÜM BİLEŞENLER + M5 PABUÇLAR + J4) ---
 (function buildBoxedBMS() {
-  // Centered at (0, 0, 0) inside boxLayerBMS
+  // Centered at (0, 0, 0) inside boxLayerBMS -> local X = ax - 80, local Z = 55 - ay
+  function bX(ax) { return ax - 80; }
+  function bZ(ay) { return 55 - ay; }
+
   const bPcb = new THREE.Mesh(new THREE.BoxGeometry(160, PCB_THICK, 110), pcbMaterials);
   bPcb.castShadow = true; bPcb.receiveShadow = true;
   boxLayerBMS.add(bPcb);
   registerClickable(bPcb, 'box_bms');
 
-  // Heavy side copper collector busbars (like reference render + Rev 3.23 power rails)
-  const leftBar = new THREE.Mesh(new THREE.BoxGeometry(16, 4.5, 44), MAT.copper);
-  leftBar.position.set(-69, 3.0, -28); leftBar.castShadow = true;
-  const rightBar = new THREE.Mesh(new THREE.BoxGeometry(16, 4.5, 26), MAT.copper);
-  rightBar.position.set(37, 3.0, -45); rightBar.castShadow = true;
-  boxLayerBMS.add(leftBar, rightBar);
+  // 3 Real M5 Power Lugs with bolts & colored heatshrink boots (matching unboxed Rev 3.23!)
+  function addBoxM5(ax, ay, rotY, col, key) {
+    const g = new THREE.Group();
+    g.position.set(bX(ax), 0.8, bZ(ay));
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.5, 0.3, 20), MAT.gold);
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(4.9, 4.9, 1.3, 20), MAT.copper);
+    ring.position.y = 0.8;
+    const lugG = new THREE.Group(); lugG.rotation.y = rotY;
+    const brl = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 8.0, 12), MAT.copper);
+    brl.rotation.z = Math.PI / 2; brl.position.set(7.5, 1.5, 0);
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.9, 5.0, 12), new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 }));
+    sh.rotation.z = Math.PI / 2; sh.position.set(12.2, 1.6, 0);
+    lugG.add(brl, sh);
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 3.4, 6), MAT.steel);
+    bolt.position.y = 3.2; bolt.castShadow = true;
+    g.add(pad, ring, lugG, bolt);
+    boxLayerBMS.add(g);
+    registerClickable(bolt, key); registerClickable(ring, key);
+  }
+  addBoxM5(11.0,  94.0, Math.PI,     0xdc2626, 'J1_BAT_P');
+  addBoxM5(11.0,  72.5, Math.PI,     0x1f2937, 'J1_BAT_N');
+  addBoxM5(117.0, 100.5, Math.PI / 2, 0x1d4ed8, 'J2_PACK_N');
 
-  // Raised horizontal low-profile 3D MOSFETs (matching Altium 3D!) + 8 Trafos + R25 + JSTs
+  // Top & Bottom 1.0 mm soldered copper power busbar strips
+  const ddTop = new THREE.Mesh(new THREE.BoxGeometry(63, 1.1, 4.7), MAT.copper);
+  ddTop.position.set(bX(74.5), 1.35, bZ(83.85));
+  boxLayerBMS.add(ddTop);
+
+  // 12 horizontal low-profile IRFB4110 MOSFETs + upright Q4 + R25 + R_SH2 + 8 Trafos + C_DAMP + L_EMI
   for (let i = 0; i < 6; i++) {
     const m1 = new THREE.Mesh(new THREE.BoxGeometry(10, 4.4, 9.0), MAT.icBlack);
-    m1.position.set(-36.5 + i * 11.5, 3.4, -41.5); m1.castShadow = true;
+    m1.position.set(bX(43.46 + i * 11.5), 3.4, bZ(96.5) + 1.4); m1.castShadow = true;
     const t1 = new THREE.Mesh(new THREE.BoxGeometry(10, 1.3, 6.0), MAT.steel);
-    t1.position.set(-36.5 + i * 11.5, 2.0, -34.5);
+    t1.position.set(bX(43.46 + i * 11.5), 2.0, bZ(96.5) + 8.2);
     const m2 = new THREE.Mesh(new THREE.BoxGeometry(10, 4.4, 9.0), MAT.icBlack);
-    m2.position.set(-31.5 + i * 11.5, 3.4, -19.0); m2.castShadow = true;
+    m2.position.set(bX(48.54 + i * 11.5), 3.4, bZ(74.0) - 1.4); m2.castShadow = true;
     const t2 = new THREE.Mesh(new THREE.BoxGeometry(10, 1.3, 6.0), MAT.steel);
-    t2.position.set(-31.5 + i * 11.5, 2.0, -26.0);
+    t2.position.set(bX(48.54 + i * 11.5), 2.0, bZ(74.0) - 8.2);
     boxLayerBMS.add(m1, t1, m2, t2);
   }
-  const bR25 = new THREE.Mesh(new THREE.BoxGeometry(46, 9, 9), MAT.ceramicWhite);
-  bR25.position.set(-37, 5.3, -48.5); bR25.castShadow = true;
-  boxLayerBMS.add(bR25);
+  // Upright Q4 + R25 + R_SH2
+  const bQ4 = new THREE.Mesh(new THREE.BoxGeometry(4.5, 13, 10), MAT.icBlack);
+  bQ4.position.set(bX(27.5), 7.5, bZ(91.0)); bQ4.castShadow = true;
+  const bR25 = new THREE.Mesh(new THREE.BoxGeometry(48, 9.5, 9.5), MAT.ceramicWhite);
+  bR25.position.set(bX(43.0), 5.5, bZ(103.5)); bR25.castShadow = true;
+  const bRsh2 = new THREE.Mesh(new THREE.BoxGeometry(6.8, 2.2, 10.2), MAT.copper);
+  bRsh2.position.set(bX(33.5), 1.9, bZ(74.8));
+  const bCap = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.4, 11, 16), MAT.darkPlastic);
+  bCap.position.set(bX(12.5), 6.3, bZ(18.5));
+  const bLemi = new THREE.Mesh(new THREE.BoxGeometry(8.5, 5.2, 8.5), MAT_BOX.aluBand);
+  bLemi.position.set(bX(22.0), 3.4, bZ(25.5));
+  boxLayerBMS.add(bQ4, bR25, bRsh2, bCap, bLemi);
 
   for (let r = 0; r < 2; r++) {
     for (let c = 0; c < 4; c++) {
       const tr = new THREE.Mesh(new THREE.BoxGeometry(12, 7.5, 12), MAT.ferrite);
-      tr.position.set(-20.7 + c * 14.5, 4.5, r === 0 ? -6 : 13); tr.castShadow = true;
+      tr.position.set(bX(59.3 + c * 14.5), 4.5, bZ(r === 0 ? 61 : 42)); tr.castShadow = true;
       boxLayerBMS.add(tr);
     }
   }
-  // J202, J201, J203 white/black JST connectors + J501 DB9
-  const j202b = new THREE.Mesh(new THREE.BoxGeometry(25, 7, 6), MAT.jstWhite);
-  j202b.position.set(-54.5, 4.3, 49.5);
-  const j201b = new THREE.Mesh(new THREE.BoxGeometry(25, 7, 6), MAT.jstWhite);
-  j201b.position.set(18.5, 4.3, 49.5);
-  const j203b = new THREE.Mesh(new THREE.BoxGeometry(6, 7, 17), MAT.jstWhite);
-  j203b.position.set(-74.5, 4.3, 30);
-  const j501b = new THREE.Mesh(new THREE.BoxGeometry(14, 12, 30), MAT.steel);
-  j501b.position.set(78, 6.8, 3);
-  boxLayerBMS.add(j202b, j201b, j203b, j501b);
 
-  // Compact external R_SH1 (0.1 mOhm) & F_MAIN (125A) integrated on BMS carrier rail
-  const bShunt = new THREE.Mesh(new THREE.BoxGeometry(14, 5, 22), MAT.copper);
-  bShunt.position.set(-69, 3.3, 4);
-  const bFuse = new THREE.Mesh(new THREE.BoxGeometry(10, 6, 20), MAT.redPlastic);
-  bFuse.position.set(-69, 7.5, -39);
-  boxLayerBMS.add(bShunt, bFuse);
+  // Realistic J202, J201, J203 JST-XH sockets + J4 2-pin Kelvin socket + J501 DB9!
+  buildRealisticJST(boxLayerBMS, bX(25.5), 0.8, bZ(5.5), 9, 2.50, false, 'J202', {
+    shroudMat: MAT.jstBlack, plugColor: 0xf3e8ff, withPlug: true,
+    wireColors: [0x9333ea, 0xa855f7, 0xc084fc, 0xd946ef, 0xe879f9, 0xc026d3, 0xa21caf, 0xd8b4fe, 0xf0abfc]
+  });
+  buildRealisticJST(boxLayerBMS, bX(98.5), 0.8, bZ(5.5), 9, 2.50, false, 'J201', {
+    shroudMat: MAT.jstBlack, plugColor: 0xe0f2fe, withPlug: true, emptyFirstPin: true,
+    wireColors: [0xef4444, 0x38bdf8, 0x0ea5e9, 0x3b82f6, 0x2563eb, 0x60a5fa, 0x0284c7, 0x0369a1, 0x1d4ed8]
+  });
+  buildRealisticJST(boxLayerBMS, bX(5.5), 0.8, bZ(25.25), 6, 2.50, true, 'J203', {
+    shroudMat: MAT.jstBlack, plugColor: 0xdcfce7, withPlug: true,
+    wireColors: [0x22c55e, 0xe2e8f0, 0x10b981, 0xe2e8f0, 0x4ade80, 0xe2e8f0]
+  });
+  // Realistic J4 2-pin Kelvin Socket on Boxed BMS (X=10.2, Y=59.6)
+  const bJ4 = new THREE.Group();
+  bJ4.position.set(bX(10.2), 0.8, bZ(59.6));
+  const bJ4Plug = new THREE.Mesh(new THREE.BoxGeometry(5.4, 7.6, 2.8), MAT.darkPlastic);
+  bJ4Plug.position.y = 3.8; bJ4Plug.castShadow = true;
+  bJ4.add(bJ4Plug);
+  [[-1.27, 0xfacc15], [1.27, 0xf97316]].forEach(([px, col]) => {
+    const bt = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 1.4, 8), new THREE.MeshStandardMaterial({ color: col }));
+    bt.position.set(px, 8.2, 0); bJ4.add(bt);
+  });
+  boxLayerBMS.add(bJ4);
+  registerClickable(bJ4Plug, 'J4');
 
-  [leftBar, rightBar, bR25, bShunt, bFuse].forEach(m => registerClickable(m, 'box_bms'));
+  buildRealisticDB9(boxLayerBMS, bX(154.0), 7.3, bZ(52.0), 'J501', false, null);
+  [bR25, bRsh2, ddTop].forEach(m => registerClickable(m, 'box_bms'));
 })();
 
 // --- KATMAN 4: ÜST KAPAK + SOĞUTUCU BLOK + HAVACILIK KUTUPLARI (+ / − / CAN) ---
@@ -2595,50 +2977,153 @@ const guideLines = guideCorners.map(([gx, gz]) => {
   return line;
 });
 
-// --- DYNAMIC INTER-LAYER HARNESS CABLES (orthogonal perimeter routing!) ---
-const boxHarnessSpecs = [
-  // Cells -> BMS (routed cleanly along outer left & front edges so zero wires pierce through the PCB)
-  { fromLayer: 'cells', from: [-51, 70, -20], viaX: -79, viaZ: -39, toLayer: 'bms', to: [-69,  0, -39], r: 2.1, col: 0xef4444 },
-  { fromLayer: 'cells', from: [-51, 70,  20], viaX: -79, viaZ:   4, toLayer: 'bms', to: [-69,  0,   4], r: 2.1, col: 0x334155 },
-  { fromLayer: 'cells', from: [ 18, 70,  20], viaX:  18, viaZ:  56, toLayer: 'bms', to: [ 18,  0,  49], r: 1.05, col: 0x3b82f6 },
-  { fromLayer: 'cells', from: [-51, 70,  20], viaX: -54, viaZ:  56, toLayer: 'bms', to: [-54,  0,  49], r: 1.05, col: 0xc084fc },
-  { fromLayer: 'cells', from: [-51, 69,   0], viaX: -79, viaZ:  30, toLayer: 'bms', to: [-74,  0,  30], r: 0.80, col: 0x22c55e },
-  // BMS -> Top Lid (+ Red Stud, - Black Stud, Circular CAN Bulkhead routed cleanly along perimeter)
-  { fromLayer: 'bms', from: [-69, 4, -39], viaX: -76, viaZ:  44, toLayer: 'lid', to: [-58, 1, 44], r: 2.1, col: 0xef4444 },
-  { fromLayer: 'bms', from: [ 37, 4, -45], viaX:  68, viaZ:  44, toLayer: 'lid', to: [ 58, 1, 44], r: 2.1, col: 0x1d4ed8 },
-  { fromLayer: 'bms', from: [ 72, 6,   3], viaX:  76, viaZ:  54, toLayer: 'lid', to: [  0, 1, 44], r: 1.15, col: 0x06b6d4 },
-];
+// --- COMPLETE DYNAMIC INTER-LAYER HARNESS CABLES (ALL 28 WIRES MATCHING UNBOXED VIEW!) ---
+// Cached materials so dragging the Explode slider stays silky 60 FPS with zero GC churn
+const boxWireMatCache = {};
+function getBoxWireMat(hex) {
+  if (!boxWireMatCache[hex]) {
+    boxWireMatCache[hex] = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.38, metalness: 0.14 });
+  }
+  return boxWireMatCache[hex];
+}
+
 let boxWireMeshes = [];
+function addBoxDynamicWire(pts, r, colHex, cornerR = 4.5, segs = 24) {
+  const curve = buildFilletPath(pts, cornerR);
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, segs, r, 7, false), getBoxWireMat(colHex));
+  boxWiresGroup.add(mesh);
+  boxWireMeshes.push(mesh);
+}
 
 function rebuildBoxWires() {
   boxWireMeshes.forEach(m => { boxWiresGroup.remove(m); m.geometry.dispose(); });
   boxWireMeshes = [];
-  const yMap = {
-    cells: boxLayerCells.position.y,
-    bms:   boxLayerBMS.position.y,
-    lid:   boxLayerLid.position.y,
-  };
-  boxHarnessSpecs.forEach(sp => {
-    const y1 = sp.from[1] + yMap[sp.fromLayer];
-    const y2 = sp.to[1]   + yMap[sp.toLayer];
-    const riseY = y1 + Math.max(6, (y2 - y1) * 0.25);
-    const dropY = y2 - Math.max(6, (y2 - y1) * 0.25);
-    const pts = [
-      [sp.from[0], y1, sp.from[2]],
-      [sp.from[0], riseY, sp.from[2]],
-      [sp.viaX, riseY, sp.from[2]],
-      [sp.viaX, dropY, sp.viaZ],
-      [sp.to[0], dropY, sp.to[2]],
-      [sp.to[0], y2, sp.to[2]],
-    ];
-    const curve = buildFilletPath(pts, 6.0);
-    const mesh = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 36, sp.r, 10, false),
-      new THREE.MeshStandardMaterial({ color: sp.col, roughness: 0.40, metalness: 0.14 })
-    );
-    boxWiresGroup.add(mesh);
-    boxWireMeshes.push(mesh);
+  const yC = boxLayerCells.position.y;
+  const yB = boxLayerBMS.position.y;
+  const yL = boxLayerLid.position.y;
+
+  const cellTopY = yC + 71.5;
+  const bmsTopY  = yB + 12.2; // Top of JST-XH plugs on boxed BMS
+  const bmsLugY  = yB + 2.6;
+  const midCB    = (cellTopY + yB) / 2;
+  const midBL    = (yB + 12 + yL) / 2;
+
+  // 1) ANA GÜÇ HATLARI (10 mm² Kırmızı +, İnce Kırmızı BAT+, 10 mm² Siyah BAT-, 10 mm² Mavi PACK-)
+  // 1A: F_MAIN output (-74, -11) -> Top Lid Red (+) Aviation Post (-58, +44) [10 mm² Ortak Artı — KESİLMEZ!]
+  addBoxDynamicWire([
+    [-74, yC + 68.5, -11],
+    [-84, yC + 68.5, -11],
+    [-84, midBL,     -11],
+    [-84, midBL,      44],
+    [-58, midBL,      44],
+    [-58, yL + 1.5,   44],
+  ], 2.25, 0xef4444, 6.0, 32);
+
+  // 1B: F_MAIN output (-74, -11) -> BMS J1_BAT_P (-69, -39) [2.5 mm² İnce Kırmızı Besleme Dalı (<1 A)]
+  addBoxDynamicWire([
+    [-74, yC + 68.5, -11],
+    [-80, yC + 68.5, -11],
+    [-80, bmsLugY,   -39],
+    [-69, bmsLugY,   -39],
+  ], 1.15, 0xf87171, 4.5, 22);
+
+  // 1C: R_SH1 BMS Terminal (-74, +10) -> BMS J1_BAT_N (-69, -17.5) [10 mm² Siyah BAT−]
+  addBoxDynamicWire([
+    [-74, yC + 67.0,  10],
+    [-82, yC + 67.0,  10],
+    [-82, bmsLugY,   -17.5],
+    [-69, bmsLugY,   -17.5],
+  ], 2.25, 0x1e293b, 5.0, 26);
+
+  // 1D: BMS J2_PACK_N (+37, -45.5) -> Top Lid Black (−) Aviation Post (+58, +44) [10 mm² Anahtarlı Eksi]
+  addBoxDynamicWire([
+    [37, bmsLugY,   -45.5],
+    [37, bmsLugY,   -55.0],
+    [66, bmsLugY,   -55.0],
+    [66, midBL,     -55.0],
+    [66, midBL,      44.0],
+    [58, midBL,      44.0],
+    [58, yL + 1.5,   44.0],
+  ], 2.25, 0x1d4ed8, 6.0, 34);
+
+  // 2) HARİCİ ŞÖNT KELVİN ÇİFTİ (R_SH1 -> BMS J4: Turuncu K2P + Sarı K2N!)
+  // K2P (Orange): R_SH1 BMS screw (-68.5, +14) -> J4 right pin (-68.5, -4.6)
+  addBoxDynamicWire([
+    [-68.5, yC + 70.5,  14.0],
+    [-78.0, yC + 74.0,  14.0],
+    [-78.0, yB + 9.5,   -4.6],
+    [-68.5, yB + 9.5,   -4.6],
+  ], 0.55, 0xf97316, 3.0, 22);
+  // K2N (Yellow): R_SH1 Bat screw (-68.5, +26) -> J4 left pin (-71.1, -4.6)
+  addBoxDynamicWire([
+    [-68.5, yC + 70.5,  26.0],
+    [-79.6, yC + 74.0,  26.0],
+    [-79.6, yB + 9.5,   -4.6],
+    [-71.1, yB + 9.5,   -4.6],
+  ], 0.55, 0xfacc15, 3.0, 22);
+
+  // 3) TÜM 9 TEL J202 AKTİF DENGELEME DEMETİ (Pin 1..9 -> B0..B8, Mor Paralel Şerit!)
+  const balCols = [0x9333ea, 0xa855f7, 0xc084fc, 0xd946ef, 0xe879f9, 0xc026d3, 0xa21caf, 0xd8b4fe, 0xf0abfc];
+  for (let p = 0; p < 9; p++) {
+    const px = -64.5 + p * 2.50;
+    const pz = 49.5;
+    const tap = boxTapCoords[p];
+    const frontDropZ = 56.5 + (p % 3) * 0.7;
+    addBoxDynamicWire([
+      [px, bmsTopY, pz],
+      [px, bmsTopY + 3.5, frontDropZ],
+      [px, midCB - 4, frontDropZ],
+      [tap[0] - 1.0, cellTopY + 5.0, frontDropZ - 14],
+      [tap[0] - 1.0, cellTopY + 4.0, tap[2]],
+      [tap[0] - 1.0, yC + tap[1], tap[2]],
+    ], 0.45, balCols[p], 3.0, 20);
+  }
+
+  // 4) TÜM 8 TEL J201 AFE HÜCRE ÖLÇÜM DEMETİ (Pin 2..9 -> B1..B8, Pin 1 BOŞ/NC, Mavi Şerit!)
+  const senCols = [0xef4444, 0x38bdf8, 0x0ea5e9, 0x3b82f6, 0x2563eb, 0x60a5fa, 0x0284c7, 0x0369a1, 0x1d4ed8];
+  for (let p = 1; p < 9; p++) {
+    const px = 8.5 + p * 2.50;
+    const pz = 49.5;
+    const tap = boxTapCoords[p];
+    const frontDropZ = 58.8 + (p % 3) * 0.7;
+    addBoxDynamicWire([
+      [px, bmsTopY, pz],
+      [px, bmsTopY + 4.5, frontDropZ],
+      [px, midCB + 2, frontDropZ],
+      [tap[0] + 1.0, cellTopY + 7.5, frontDropZ - 14],
+      [tap[0] + 1.0, cellTopY + 5.5, tap[2]],
+      [tap[0] + 1.0, yC + tap[1], tap[2]],
+    ], 0.45, senCols[p], 3.0, 20);
+  }
+
+  // 5) TÜM 3 × NTC SICAKLIK SENSÖRÜ (J203 -> 3 Kapton Bantlı NTC, Yeşil/Beyaz Çiftler!)
+  const ntcBoxTargets = [
+    { py: 36.0, tx: -42, tz:  2, col: 0x22c55e },
+    { py: 31.0, tx:  22, tz:  0, col: 0x10b981 },
+    { py: 26.0, tx: -10, tz: -2, col: 0x4ade80 },
+  ];
+  ntcBoxTargets.forEach((n, i) => {
+    const lx = -82.5 - i * 1.4;
+    addBoxDynamicWire([
+      [-74.5, bmsTopY, n.py],
+      [lx,    bmsTopY + 2.5, n.py],
+      [lx,    cellTopY + 3.0, n.py],
+      [lx,    cellTopY + 3.0, n.tz],
+      [n.tx,  cellTopY + 3.0, n.tz],
+      [n.tx,  yC + 69.5,      n.tz],
+    ], 0.44, n.col, 3.0, 20);
   });
+
+  // 6) İZOLE CAN KABLOSU (BMS J501 DB9 -> Top Lid Dairesel MIL-CAN Konnektörü)
+  addBoxDynamicWire([
+    [82, yB + 7.3,  3.0],
+    [86, yB + 7.3,  3.0],
+    [86, midBL,     3.0],
+    [86, midBL,    54.0],
+    [ 0, midBL,    54.0],
+    [ 0, midBL,    44.0],
+    [ 0, yL + 1.5, 44.0],
+  ], 1.25, 0x06b6d4, 5.0, 28);
 }
 
 // --- EXPLODE STATE & ANIMATION ---
