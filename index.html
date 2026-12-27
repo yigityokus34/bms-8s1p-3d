@@ -592,10 +592,68 @@ const pcbTopTex = texLoader.load(PCB_TOP_DATA_URI);
 pcbTopTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 pcbTopTex.encoding = THREE.sRGBEncoding;
 
+// Procedural realistic Bottom PCB texture (matching Altium 3D bottom view: power polygons, pads, silk)
+function makeBottomPcbTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 704; // exact 160:110 aspect
+  const ctx = c.getContext('2d');
+  const sx = 1024 / 160, sy = 704 / 110;
+  // Base dark-green solder mask
+  ctx.fillStyle = '#15542c';
+  ctx.fillRect(0, 0, 1024, 704);
+  // Lighter-green underlying 2 oz copper power polygons (seen through solder mask)
+  ctx.fillStyle = '#206b39';
+  ctx.fillRect(10 * sx, 8 * sy, 112 * sx, 34 * sy);  // MOSFET + Power zone
+  ctx.fillRect(42 * sx, 22 * sy, 66 * sx, 11 * sy);  // DD central bus
+  // CAN isolation copper-free strip on right (X = 124..132 mm)
+  ctx.fillStyle = '#0f3d1f';
+  ctx.fillRect(124 * sx, 0, 8 * sx, 704);
+  // Subtle bottom signal traces
+  ctx.strokeStyle = 'rgba(74, 222, 128, 0.22)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 16; i++) {
+    ctx.beginPath();
+    ctx.moveTo((18 + i * 6.5) * sx, 98 * sy);
+    ctx.lineTo((18 + i * 6.5) * sx, (55 + (i % 4) * 8) * sy);
+    ctx.lineTo((40 + i * 4.5) * sx, (45 + (i % 3) * 6) * sy);
+    ctx.stroke();
+  }
+  // Gold THT solder rings for M5 lugs, mounting holes, JSTs, DB9, and 12 MOSFET pins
+  function goldPad(ax, ay, rOuter, rHole) {
+    // Note: BoxGeometry -Y face has u left->right (ax), v bottom->top (ay -> y_canvas = ay*sy)
+    const px = ax * sx, py = ay * sy;
+    ctx.beginPath(); ctx.arc(px, py, rOuter * sx, 0, Math.PI * 2);
+    ctx.fillStyle = '#d4a017'; ctx.fill();
+    ctx.beginPath(); ctx.arc(px, py, rHole * sx, 0, Math.PI * 2);
+    ctx.fillStyle = '#1e293b'; ctx.fill();
+  }
+  // 6 Mounting holes
+  [[5,5],[5,105],[155,5],[155,105],[75,105],[75,5]].forEach(([x,y]) => goldPad(x, y, 2.8, 1.6));
+  // 3 M5 Power Pads (Ø11 mm)
+  [[11,94],[11,72.5],[117,100.5]].forEach(([x,y]) => goldPad(x, y, 5.5, 2.65));
+  // J202 (9 pins), J201 (9 pins), J203 (6 pins)
+  for (let i = 0; i < 9; i++) { goldPad(15.5 + i * 2.5, 5.5, 0.9, 0.45); goldPad(88.5 + i * 2.5, 5.5, 0.9, 0.45); }
+  for (let i = 0; i < 6; i++) { goldPad(5.5, 19 + i * 2.5, 0.9, 0.45); }
+  // 12x TO-220 MOSFET through-hole pin triplets
+  [43.46, 54.96, 66.46, 77.96, 89.46, 100.96].forEach(x => {
+    [-2.54, 0, 2.54].forEach(dx => goldPad(x + dx, 92, 1.0, 0.55));
+  });
+  [48.54, 60.04, 71.54, 83.04, 94.54, 106.04].forEach(x => {
+    [-2.54, 0, 2.54].forEach(dx => goldPad(x + dx, 75.4, 1.0, 0.55));
+  });
+  // DB9 J501 pin cluster
+  for (let i = 0; i < 5; i++) goldPad(147, 45 + i * 3.5, 1.0, 0.5);
+  for (let i = 0; i < 4; i++) goldPad(150.5, 46.7 + i * 3.5, 1.0, 0.5);
+  const tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+const pcbBotTex = makeBottomPcbTexture();
 const pcbMaterials = [
   MAT.pcbEdge, MAT.pcbEdge,
   new THREE.MeshStandardMaterial({ map: pcbTopTex, roughness: 0.42, metalness: 0.14 }), // +Y Top
-  MAT.pcbGreenBot, // -Y Bottom
+  new THREE.MeshStandardMaterial({ map: pcbBotTex, roughness: 0.48, metalness: 0.16 }), // -Y Bottom
   MAT.pcbEdge, MAT.pcbEdge
 ];
 const pcbMesh = new THREE.Mesh(new THREE.BoxGeometry(160, PCB_THICK, 110), pcbMaterials);
@@ -604,6 +662,13 @@ pcbMesh.castShadow = true;
 pcbMesh.receiveShadow = true;
 pcbGroup.add(pcbMesh);
 registerClickable(pcbMesh, 'pcb');
+
+// Bottom-side SOT-23 SMD balancing components (visible when orbiting underneath, matching Altium bottom view)
+[[59,58],[74,58],[88,58],[103,58],[59,45],[74,45],[88,45],[103,45],[65,52],[80,52],[95,52]].forEach(([ax, ay]) => {
+  const smd = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.9, 1.6), MAT.icBlack);
+  smd.position.set(pcbX(ax), PCB_BOT - 0.45, pcbZ(ay));
+  pcbGroup.add(smd);
+});
 
 // 4 Nylon M3 Standoffs (corners) + 2 inner standoffs
 const standoffCoords = [[5, 5], [5, 105], [155, 5], [155, 105], [75, 105], [75, 5]];
@@ -698,34 +763,103 @@ buildM5Lug(11.0, 94.0, Math.PI, 'J1_BAT_P', 0xdc2626);      // Exits left (-X)
 buildM5Lug(11.0, 72.5, Math.PI, 'J1_BAT_N', 0x1f2937);      // Exits left (-X)
 buildM5Lug(117.0, 100.5, Math.PI / 2, 'J2_PACK_N', 0x1d4ed8); // Exits back (-Z)
 
-// 12x IRFB4110 Power MOSFETs (6 DSG + 6 CHG) + Q4 (Precharge IRL540N)
+// 12x IRFB4110 Power MOSFETs (6 DSG + 6 CHG, lying flat/horizontal as in Altium 3D!) + upright Q4 (IRL540N)
 const mosfetMeshes = { dsg: [], chg: [] };
 const dsgMosMat = MAT.icBlack.clone();
-function buildTO220(ax, ay, rotY, groupArr, bodyMat) {
+function buildHorizontalTO220(ax, ay, tabPointsSouth, groupArr, bodyMat) {
   const g = new THREE.Group();
   g.position.set(pcbX(ax), PCB_TOP, pcbZ(ay));
-  g.rotation.y = rotY;
-  // 3 leads
+  // tabPointsSouth = true -> tab extends toward +Z (center DD busbar for upper DSG row Q211..Q216)
+  // tabPointsSouth = false -> tab extends toward -Z (center DD busbar for lower CHG row Q201..Q206)
+  const dir = tabPointsSouth ? 1 : -1;
+  // 3 bent L-shaped leads going from PCB pads up & horizontally into body
   for (let i = -1; i <= 1; i++) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.7, 4.5, 0.5), MAT.steel);
-    leg.position.set(i * 2.54, 2.25, 0);
-    g.add(leg);
+    const legV = new THREE.Mesh(new THREE.BoxGeometry(0.75, 3.6, 0.55), MAT.steel);
+    legV.position.set(i * 2.54, 1.8, -dir * 3.8);
+    const legH = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.55, 3.4), MAT.steel);
+    legH.position.set(i * 2.54, 3.3, -dir * 2.2);
+    g.add(legV, legH);
   }
-  const body = new THREE.Mesh(new THREE.BoxGeometry(10.0, 9.2, 4.5), bodyMat || MAT.icBlack);
-  body.position.set(0, 9.0, 0);
+  // Horizontal black TO-220 body (10 x 4.5 x 9.2 mm)
+  const body = new THREE.Mesh(new THREE.BoxGeometry(10.0, 4.4, 9.0), bodyMat || MAT.icBlack);
+  body.position.set(0, 3.6, dir * 1.4);
   body.castShadow = true;
   g.add(body);
-  const tab = new THREE.Mesh(new THREE.BoxGeometry(10.0, 6.2, 1.3), MAT.steel);
-  tab.position.set(0, 16.5, -1.6);
+  // Horizontal silver metal tab extending inward toward DD busbar + mounting hole
+  const tab = new THREE.Mesh(new THREE.BoxGeometry(10.0, 1.3, 6.2), MAT.steel);
+  tab.position.set(0, 2.05, dir * 8.2);
   tab.castShadow = true;
   g.add(tab);
+  const hole = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 1.4, 14), MAT.darkPlastic);
+  hole.position.set(0, 2.1, dir * 8.6);
+  g.add(hole);
+
   pcbGroup.add(g);
   registerClickable(body, 'mosfets');
+  registerClickable(tab, 'mosfets');
   if (groupArr) groupArr.push(body);
 }
-[43.46, 54.96, 66.46, 77.96, 89.46, 100.96].forEach(x => buildTO220(x, 92.0, 0, mosfetMeshes.dsg, dsgMosMat));
-[48.54, 60.04, 71.54, 83.04, 94.54, 106.04].forEach(x => buildTO220(x, 75.4, Math.PI, mosfetMeshes.chg, MAT.icBlack));
-buildTO220(32.2, 85.2, Math.PI / 2, null, MAT.icBlack); // Q4 precharge
+// Upper row Q211..Q216 (DSG): body around Y=96, tabs pointing south toward DD busbar
+[43.46, 54.96, 66.46, 77.96, 89.46, 100.96].forEach(x => buildHorizontalTO220(x, 96.5, true, mosfetMeshes.dsg, dsgMosMat));
+// Lower row Q201..Q206 (CHG): body around Y=74.5, tabs pointing north toward DD busbar
+[48.54, 60.04, 71.54, 83.04, 94.54, 106.04].forEach(x => buildHorizontalTO220(x, 74.0, false, mosfetMeshes.chg, MAT.icBlack));
+
+// Q4 Precharge MOSFET (IRL540N): stands upright on the left next to BAT+ / BAT- (as in Altium 3D!)
+(function buildUprightQ4() {
+  const g = new THREE.Group();
+  g.position.set(pcbX(27.5), PCB_TOP, pcbZ(91.0));
+  g.rotation.y = Math.PI / 2;
+  for (let i = -1; i <= 1; i++) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.7, 4.2, 0.5), MAT.steel);
+    leg.position.set(i * 2.54, 2.1, 0);
+    g.add(leg);
+  }
+  const body = new THREE.Mesh(new THREE.BoxGeometry(10.0, 9.2, 4.5), MAT.icBlack);
+  body.position.set(0, 8.6, 0); body.castShadow = true;
+  const tab = new THREE.Mesh(new THREE.BoxGeometry(10.0, 6.2, 1.3), MAT.steel);
+  tab.position.set(0, 16.0, -1.6); tab.castShadow = true;
+  g.add(body, tab);
+  pcbGroup.add(g);
+  registerClickable(body, 'precharge');
+})();
+
+// Additional Altium 3D details: C_DAMP electrolytic cap, L_EMI shielded inductor, TVS diodes, SW301 & debug headers
+(function buildExtraAltiumDetails() {
+  // C_DAMP (lower-left radial electrolytic capacitor)
+  const capCan = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 11.5, 20), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.35 }));
+  capCan.position.set(pcbX(12.5), PCB_TOP + 5.75, pcbZ(18.5));
+  capCan.castShadow = true;
+  const capTop = new THREE.Mesh(new THREE.CylinderGeometry(4.3, 4.3, 0.4, 20), MAT.steel);
+  capTop.position.set(pcbX(12.5), PCB_TOP + 11.6, pcbZ(18.5));
+  pcbGroup.add(capCan, capTop);
+
+  // L_EMI shielded power inductor (lower-left)
+  const lemi = new THREE.Mesh(new THREE.BoxGeometry(8.5, 5.2, 8.5), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.55, roughness: 0.4 }));
+  lemi.position.set(pcbX(22.0), PCB_TOP + 2.6, pcbZ(25.5));
+  lemi.castShadow = true;
+  pcbGroup.add(lemi);
+
+  // TVS2A, TVS2B, TVS1 (SMCJ48A)
+  [[23,90,0],[23,81.5,0],[118,86,Math.PI/2]].forEach(([ax,ay,ry]) => {
+    const tvs = new THREE.Mesh(new THREE.BoxGeometry(7.2, 2.6, 5.8), MAT.icBlack);
+    tvs.position.set(pcbX(ax), PCB_TOP + 1.3, pcbZ(ay));
+    tvs.rotation.y = ry;
+    pcbGroup.add(tvs);
+  });
+
+  // SW301 Reset Tactile Button + J301 ARM10 + J303 ST-LINK + J302 UART along bottom edge
+  const swBase = new THREE.Mesh(new THREE.BoxGeometry(6.0, 2.6, 6.0), MAT.steel);
+  swBase.position.set(pcbX(71.0), PCB_TOP + 1.3, pcbZ(5.5));
+  const swBtn = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 2.0, 14), MAT.icBlack);
+  swBtn.position.set(pcbX(71.0), PCB_TOP + 3.2, pcbZ(5.5));
+  const j303 = new THREE.Mesh(new THREE.BoxGeometry(13.0, 5.5, 4.0), MAT.jstWhite);
+  j303.position.set(pcbX(57.5), PCB_TOP + 2.75, pcbZ(5.5));
+  const j301 = new THREE.Mesh(new THREE.BoxGeometry(8.0, 5.0, 5.0), MAT.jstBlack);
+  j301.position.set(pcbX(45.2), PCB_TOP + 2.5, pcbZ(6.0));
+  const j302 = new THREE.Mesh(new THREE.BoxGeometry(10.5, 4.8, 2.8), MAT.jstBlack);
+  j302.position.set(pcbX(118.5), PCB_TOP + 2.4, pcbZ(5.5));
+  pcbGroup.add(swBase, swBtn, j303, j301, j302);
+})();
 
 // R25 10 Ohm 10W Cement Precharge Resistor
 const r25 = new THREE.Mesh(new THREE.BoxGeometry(48.0, 10.0, 10.0), MAT.ceramicWhite);
@@ -2315,12 +2449,17 @@ boxedRoot.add(boxLayerCase, boxLayerCells, boxLayerBMS, boxLayerLid, boxWiresGro
   rightBar.position.set(37, 3.0, -45); rightBar.castShadow = true;
   boxLayerBMS.add(leftBar, rightBar);
 
-  // Raised key 3D components on boxed PCB (MOSFETs, 8 Trafos, R25, JSTs, ICs)
+  // Raised horizontal low-profile 3D MOSFETs (matching Altium 3D!) + 8 Trafos + R25 + JSTs
   for (let i = 0; i < 6; i++) {
-    const m1 = new THREE.Mesh(new THREE.BoxGeometry(10, 11, 4.5), MAT.icBlack);
-    m1.position.set(-36.5 + i * 11.5, 6.3, -37); m1.castShadow = true;
-    const m2 = m1.clone(); m2.position.set(-31.5 + i * 11.5, 6.3, -20.4);
-    boxLayerBMS.add(m1, m2);
+    const m1 = new THREE.Mesh(new THREE.BoxGeometry(10, 4.4, 9.0), MAT.icBlack);
+    m1.position.set(-36.5 + i * 11.5, 3.4, -41.5); m1.castShadow = true;
+    const t1 = new THREE.Mesh(new THREE.BoxGeometry(10, 1.3, 6.0), MAT.steel);
+    t1.position.set(-36.5 + i * 11.5, 2.0, -34.5);
+    const m2 = new THREE.Mesh(new THREE.BoxGeometry(10, 4.4, 9.0), MAT.icBlack);
+    m2.position.set(-31.5 + i * 11.5, 3.4, -19.0); m2.castShadow = true;
+    const t2 = new THREE.Mesh(new THREE.BoxGeometry(10, 1.3, 6.0), MAT.steel);
+    t2.position.set(-31.5 + i * 11.5, 2.0, -26.0);
+    boxLayerBMS.add(m1, t1, m2, t2);
   }
   const bR25 = new THREE.Mesh(new THREE.BoxGeometry(46, 9, 9), MAT.ceramicWhite);
   bR25.position.set(-37, 5.3, -48.5); bR25.castShadow = true;
