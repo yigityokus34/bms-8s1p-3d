@@ -278,17 +278,52 @@
   }
   .sidebar.collapsed + #toggle-sidebar-btn { display: block; }
 
-  #status-banner {
+  #mode-switcher {
     position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
-    background: rgba(14, 21, 33, 0.88);
-    border: 1px solid rgba(56, 189, 248, 0.4);
+    background: rgba(10, 16, 28, 0.92);
+    border: 1px solid rgba(56, 189, 248, 0.42);
+    border-radius: 12px;
+    padding: 4px;
+    display: flex; gap: 4px; align-items: center;
+    z-index: 26;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 8px 26px rgba(0,0,0,0.5);
+  }
+  .mode-tab {
+    background: transparent; border: 1px solid transparent;
+    color: #cbd5e1; font-size: 11.5px; font-weight: 700;
+    padding: 6px 12px; border-radius: 8px; cursor: pointer;
+    white-space: nowrap; transition: all 0.18s;
+  }
+  .mode-tab:hover { background: rgba(30, 41, 59, 0.85); color: #fff; }
+  .mode-tab.active {
+    background: linear-gradient(135deg, #0284c7, #2563eb);
+    border-color: rgba(125, 211, 252, 0.65);
+    color: #fff; box-shadow: 0 2px 10px rgba(2, 132, 199, 0.45);
+  }
+  #status-banner {
+    position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
+    background: rgba(14, 21, 33, 0.84);
+    border: 1px solid rgba(148, 163, 184, 0.25);
     border-radius: 99px;
-    padding: 6px 14px; font-size: 11.5px; font-weight: 600;
-    color: #e0f2fe; z-index: 18;
+    padding: 5px 14px; font-size: 11px; font-weight: 600;
+    color: #cbd5e1; z-index: 18;
     backdrop-filter: blur(8px);
     box-shadow: 0 6px 18px rgba(0,0,0,0.35);
     pointer-events: none;
     white-space: nowrap;
+  }
+  .explode-card {
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    border-radius: 9px; padding: 9px 10px; margin-bottom: 10px;
+  }
+  .explode-row {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11.5px; font-weight: 600; margin-bottom: 6px;
+  }
+  .explode-slider {
+    width: 100%; accent-color: #38bdf8; cursor: pointer;
   }
   .hint-footer {
     font-size: 10px; color: var(--muted); margin-top: 8px; text-align: center;
@@ -300,13 +335,19 @@
 <div id="canvas-wrap"></div>
 <div id="labels-layer"></div>
 
+<!-- Master View Switcher: Kutusuz vs Kutulu (Patlatılmış / Kapalı) -->
+<div id="mode-switcher">
+  <button class="mode-tab active" id="tab-bench" onclick="setSceneView('bench')">🔌 Kutusuz (Açık Kablolama)</button>
+  <button class="mode-tab" id="tab-exploded" onclick="setSceneView('boxed-exploded')">📦 Kutulu · Patlatılmış Katmanlar</button>
+  <button class="mode-tab" id="tab-closed" onclick="setSceneView('boxed-closed')">🔋 Kutulu · Kapalı Paket</button>
+</div>
 <div id="status-banner">Sol tık: Döndür · Sağ tık: Kaydır · Tekerlek: Yakınlaş · Parçaya tıkla: Pin &amp; Detay</div>
 
 <!-- Left Sidebar -->
 <aside class="sidebar" id="sidebar">
   <div class="sidebar-header">
     <div>
-      <h1>8S1P LiFePO₄ BMS · 3D Bağlantı</h1>
+      <h1>8S1P LiFePO₄ BMS · 3D Görünüm</h1>
       <div class="meta">GTÜ ELM491 · 160×110 mm · 8× ANR26650M1-B</div>
     </div>
     <div style="display:flex;gap:5px;align-items:center;">
@@ -315,18 +356,44 @@
     </div>
   </div>
   <div class="sidebar-scroll">
-    <div class="sec-title"><span>Adım Adım Bağlantı Rehberi</span></div>
-    <div class="step-nav">
-      <button class="btn-sm" onclick="prevStep()">◀ Önceki</button>
-      <button class="btn-sm primary" onclick="nextStep()">Sonraki ▶</button>
-    </div>
-    <div class="step-list" id="step-list"></div>
+    <!-- Bench Mode Controls -->
+    <div id="bench-controls">
+      <div class="sec-title"><span>Adım Adım Bağlantı Rehberi</span></div>
+      <div class="step-nav">
+        <button class="btn-sm" onclick="prevStep()">◀ Önceki</button>
+        <button class="btn-sm primary" onclick="nextStep()">Sonraki ▶</button>
+      </div>
+      <div class="step-list" id="step-list"></div>
 
-    <div class="sec-title" style="margin-top:14px;">
-      <span>Kablo ve Katmanlar</span>
-      <button class="btn-sm" style="flex:0;padding:2px 6px;font-size:10px;" onclick="showAllLayers()">Tümü</button>
+      <div class="sec-title" style="margin-top:14px;">
+        <span>Kablo ve Katmanlar</span>
+        <button class="btn-sm" style="flex:0;padding:2px 6px;font-size:10px;" onclick="showAllLayers()">Tümü</button>
+      </div>
+      <div class="layer-list" id="layer-list"></div>
     </div>
-    <div class="layer-list" id="layer-list"></div>
+
+    <!-- Boxed / Exploded Avionics Pack Controls -->
+    <div id="boxed-controls" style="display:none;">
+      <div class="sec-title"><span>Aviyonik Muhafaza · Patlatma</span></div>
+      <div class="explode-card">
+        <div class="explode-row">
+          <span>Katman Ayrımı</span>
+          <span class="badge-rev" id="explode-pct">%100</span>
+        </div>
+        <input type="range" id="explode-slider" class="explode-slider" min="0" max="100" value="100" oninput="onExplodeSlider(this.value)" />
+        <div class="step-nav" style="margin-top:8px;margin-bottom:0;">
+          <button class="btn-sm" onclick="animateExplodeTo(0)">Kapalı (%0)</button>
+          <button class="btn-sm" onclick="animateExplodeTo(0.5)">Yarı (%50)</button>
+          <button class="btn-sm primary" onclick="animateExplodeTo(1)">Patlat (%100)</button>
+        </div>
+      </div>
+
+      <div class="sec-title">
+        <span>Kutu Katmanlarını Aç / Kapa</span>
+        <button class="btn-sm" style="flex:0;padding:2px 6px;font-size:10px;" onclick="showAllBoxLayers()">Tümü</button>
+      </div>
+      <div class="layer-list" id="box-layer-list"></div>
+    </div>
 
     <div class="hint-footer">
       Kaynak: Rev 3.23 Sunum &amp; Bitirme Raporu (Aralık 2026)<br/>
@@ -347,7 +414,7 @@
 
 <!-- Bottom Toolbar -->
 <div class="bottom-bar">
-  <div class="bar-group">
+  <div class="bar-group" id="bench-cam-group">
     <span class="bar-label">Kamera</span>
     <button class="chip" onclick="setCameraView('iso')">İzometrik</button>
     <button class="chip" onclick="setCameraView('top')">Üstten</button>
@@ -356,7 +423,14 @@
     <button class="chip" onclick="setCameraView('power')">Güç &amp; Şönt</button>
     <button class="chip" onclick="setCameraView('cells')">8S Hücreler</button>
   </div>
-  <div class="bar-group">
+  <div class="bar-group" id="boxed-cam-group" style="display:none;">
+    <span class="bar-label">Kutu Açısı</span>
+    <button class="chip" onclick="setCameraView('box-iso')">3/4 İzometrik</button>
+    <button class="chip" onclick="setCameraView('box-front')">Ön (GTÜ Logo)</button>
+    <button class="chip" onclick="setCameraView('box-top')">Üst (Soğutucu &amp; Kutuplar)</button>
+    <button class="chip" onclick="setCameraView('box-side')">Yan (Etiket &amp; Katmanlar)</button>
+  </div>
+  <div class="bar-group" id="sim-mode-group">
     <span class="bar-label">Akım Akışı</span>
     <button class="chip active" id="mode-idle" onclick="setSimMode('idle')">Statik</button>
     <button class="chip mode-dsg" id="mode-dsg" onclick="setSimMode('dsg')">Deşarj 50 A</button>
@@ -476,7 +550,16 @@ const MAT = {
   pcbEdge: new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.8 }),
 };
 
-// Layer groups for toggling & dimming
+// Master root groups: Bench (Kutusuz) vs Boxed (Kutulu Aviyonik Paket)
+const GTU_LOGO_DATA_URI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYoAAACpCAIAAAC6U+1rAABPeElEQVR4nO2ddVwUWxvHZ7ab7m4JFUGxsRVbsVv0WtjX7tZrd3e8Yne3YqIiiCBId+/Cdky8n2FXWGAJEZSYr/4xnD0zOzs7+5tznvMEiKIogIODg1P7IPztE8DBwcHRDC5PODg4tRRcnnBwcGopuDzh4ODUUnB5wsGpV6AoiiD1ZL0LlyccnPrDk8Cw7Yduy+UKoF6AyxMOTp0HRdG4xHT7zssz0rLnT+tHo1GAegHpb58ADg5O1UEQ5MvXuJmbrn+NyXx0aFKbFk716Wri8oSDU1fh5Qk6DN0SmyOxM2YJPm0FQRCoX+DyhINT98jJzV+99+7JW8EAALRpbHZl76T6p024POHg1DEQBNm678a602+V0Wj9Wtmc2T2FTK6f44z6+alwcOolL95G/LvpSlQqX/nnknHtls8eANRfcHnCwakDSCSygRN2B0ZlAQBgpUObPbpN0yY2LT0aAfUaXJ5wcGo1EAzvO/10y7Fn+VLI0pD9+IS/uakB0DDA5QkHp/aSnJrddNA2mRxW/rlueo+Go024WyYOTu3lXVBEo76bC7UJm+IpEKAhgXuN4+DURvL5Qgdb047uFuqN2qx64g5eSUA8WyYOTm0m4kdKh3F7IQi5uGVk907NgIYEPnrCwaktSKXyo2celmi0sTCwt9DbMqtbt47uQAMDlyccnFrB9ftBZh2W33sTDUEwgqhsTDCMXLjxZnQv90ljutdLv/DywSd3ODh/GQRBh80+0r6xWd8ezedvvPz4cxKDTqZRMDOTWCIb1tF+93o/AqEhjiRwecLB+ZukZ+ZGRaf8SObuOvk8MUdc4tU+7Rwu7pkCNFRwecLB+Zss3XZl/4UPUBn5LdNerNbisICGSkMcMeLg1B76dWysUZuMdRhxD5Y3ZG3C5QkH5y+jo8VIebZ69cT2JdoPLh9gaKAFNGzwyR0Ozh/lxoOPOQK5u72hjbXRqNnHAr+lYf6WdNK4AS18uzU1M9ExMdLDvxIleMwdDs4fQiaTD5p59PmneOWf++b1yP9ZsiBPAu0OeJedkX10+1T8+ygEtz3h4PwJEpOzWg7cWKhNAADsvRq8eEwr9T7nn8ccPf8M/z4KwUdPODg1TlR0UtuxByQySL0xKye/sYutIYuSJZQXNsqL92ng4KMnHJyaJSU1y87G7PvtxS0bm6u3azOpWTzh+nn9WrmZkYmYR3gjS90pY7rg30chuGkcB6emgCA4LSPH0txI+adcoejqt/9zRAoAAPPGtl87p7+yHUXRfScebDj+8vX5OfbWxvj3UQg+esLBqSlIJGKhNgEAQCGT9y/pp9zW1WEXtoMgOKi316Mjk2wtDfEvQx3c9oSD8+eAoJ95Lw8+RCVCf7+eRCLhycsv8zbf+nxrecMMrFMHQZC09Ny4hIzHr8J0tFn45A4H5w8hlytGzT5y70PR4l0hm+f0nDG2AVmdEATl5Qkys/O+/Mj4+i0+MysvPTufDALjh7ROSc/3G95JS4uJj55wcKqZSzffGOqyO7ZvUqJdIpENnrr/RRjmhFkCAggM6elR778JqVR+/upLLk94510ck4Sa6TNFEujG+0QAAFys9XYv7u/l6UQiEtV3wSd3ODjVA4Igpy6+nLn1rqUh+85Bg0v3PtpYm7CY9LiE9Gt3P0oQcPcSX+Or7y88DCux4/aZXYwMdOrZ18DLE8YlZn6LzQz58iMiMSc1UxCfLSp8lU4meDcxc3cyvjPCu30btxKqVAg+ucPBqR5WbL+643/v7I1YZ7aO9Z11MiNPUqIDAQS83cy2LPVNzuTTaZTDZ5/efBNnrs/4/mB1/bA6JSSlX7r5gUICuXlCBQx8icwIjEjHyqy7GGdn8/PkiLerMYlMYjKoQ/q1bu1hX2FxY3z0hIPzu0gkMv9lpy+9+GFrwjm8Zkh//6PZwp/hKmogKKCnTXN1snJ1wv7s4OW0fvvldL6ijmoTgiBCkTQtPffOg6DLzyIy82TZfKnypVZOBgbatLeRGc1tdRUQTETgDh4WHA5zYK8WHk0dKv8WuDzh4PwuEASvnTdwwjCulblOxzF7NWqTklxe0QQHAAAFBP8zyKtufQECofjG3fe7L3/KyxPCCOpupW2ky2hmj1Xfo5CICIpk5ghAElmbQZnk04jHl+hpM3t192je1IHFov9qPmJ8coeDU3XkCohEJBQOf1IzuI69Npa/i5URe55fZxKREBef3rGlQ6f2TWv5FwBBsEAoDg6NPXTmGYtN4wukUgiJTuPTyARzPUZQdK6BFh27FBCcwcPms95OelwJJJChI7o4Tx7bxchQt8pvjcsTDk4VyczmtRm+4/reiU1crJUtcgXkv+RUwLPISh5h/9K+4wd3qJ1fAJfHf/jsS0h4okgklckhOpWsKHDa0tdh5fCEAABwOMzsXD6XJwqK41EpRA6d3Nnd/F1EulQi/9+uf5wczMoyeFcefHKHg1MVBALx4s1XMniS1qP3dW5i0sLd5s7L7+GJPE8HgwcHJoZFJOy++AFF0IGdnLu2doyITjt17+uPJK76EZgUYptmjrXn6iMIKpZIwyOTNhx88DQ4GQAAMpHQs4VlvlgWl86HYTSNi6VCN9FltHDEvNtFcoGJLlObTePypZ+T+BCEWFsbr10ygs1iVNcp4aMnHJxfRiKR/YhJ6TLpiEStwrg6htr0f/06+4/sQCSq5n0Igp6+/HLG5juFfWzNdd+dn8Oqvh9zlYmITFyx7+H3uAxDOkEogWgUYlhKPlS8XjqZAPbyNCdSSNEpvLDEvMJ2OoU4pmujUYPauTe2JZF+d7hUAnz0hIPzaySnZvtOOdCuleO9fX7TNt6ITMgp3ScrT+JoplWoTZhXAQHs29Vj47FnabmqciwWhpy/pU0oimbn5D95G7lp/102ixaawFO259KIJrpMFpPSwdXoVUSWAi5Kgq5A0JsflUMqcEQH24CXcSQi2KO59ebFvjZWJjV0nrg84eD8AjKZ3GfigYQsQcS1z2fvhAzu4LR3yYAzV9+0adHoU2jc8TuhhT0vPQrr0bmYL/jDl6GF2gQAwBRfzz9/6SMiE3afffn4XUzmT7esHrZGHZrb7rnyGQCAMV2ciCxO+2Y2h849czDjRCTllz5Cew+bSaM6WViZzBzXVT2wuSbA5QkHp7JIpfKklMyELIHyT4kcPvs4Ik8ovbDfHwCAsYPaNnYwnLPzsfLVC4/Cbr5cvGVuTyd7i5zc/C1HH4fEZKkfzd3N9s9cegiC33z8sffEo/ufseFPCb7EZFsaapkZsFKzMYN35I+UfRffAwAwrY9LaXnSYpDbNTFv3syxZXPnP3DmuO0JB6dSZOXkzV57cdWMnp7D96i3U4ngjnk9Rw/uEBwa4zvnFE9UptMTVh6KTTm6abSrg0no95Tu3o1r+tLfehy869xrJ0NqNldEIhNvBxWTp16e5mGJPBqNQiASopNyERQw1qZ52OrGpPHZNDIMgiZ6zPufVLto00j/Leg7pFcLGhUrX/xnwOUJB6dicnn8/ccfDOnX0sxYf+mOG3dfRWaVilmpDPsW9/Mb6l1zVxxBUJFY8vR12MMXYY0czWVSxeGrQc0cDHeuGH7o1MPcPNGT4BQUALwcDZ6FpAplGuz6zR0MxFIFXyTjMKlcoUyXTUvMFm6e0XXMkA4k0p+ebOHyhINTAZlZ3OycfDcXm8KW/HxR29G74lNVFuXKQycTfLu69WnrkJErnDymWzVe+ny+cPWeu/dfRyZnCZrZ6X+JzbExYDCpJL4McbHQ5gskfbp7JCemHb0fAakZvAEAcDTlEFAkMh2b2WEJhc21KCDQ2MHwf8+iLQ2Y66Z379O9BY3250ZM6uDyhINTHlKpfOK8I2f3+peIjBs4/fCjd9HqLXbmOhw2QyiUJKbx5MUloDTj+zTdv3bM71/6zOy8oOAfa/c9yBEpLPQYCjkkkymsTbVz8sWf44uW/xsZM11s9K69S1ozpeP204F8qWrcNLy9TTpPHJOcl5ova2GjTSQQLEy134RniGVQvw7OB9dXwxn+DrhpHAenTPgC8a5Dt7p1bpaXJ+JwGIV+PcHfEmAUDNgw2M7a5OWn2Ncfvm9ZOszcVF/5KpfL7ztpX0h8MSfMEhgZ/lYGFYFAfP/p57cffxAJYEtPR3sTtjAmBwAJMIUmyJdKFYi6NmEG7wwRiUT08TS/+TCEL4WpJMK6mT43738MDM9I5WKz1G7NLYMi0vPFivex3C7NLI5tHmuo//dzvOCjJxwczUAQvHr75QPXvsgUqrFGZzdjfV3mg6BEvrRYuaf/rfUd0KeNektcQnpj3+0lDkgkgJbGWl5u5gsmdHJ2tKrCdRcKJYHvvs3afPvmvomrd94Ij8/1cjFp3cLx6v3PwdE5fVrbCMSyx8EpZBJRIof9B3rcexPlYW/wNiwtQ1BUq6pHCys9NiU8JksohWKzsBBlPQ4NRQGuQKrPpl7d7dfc3b6W3BO4POHgaEChgCYuOX312ffKXB2fVnYX90xW95les+Xilgsfldum+kz/YW16ebvZWhtVmOFIIwqF4sb9jzvOvBKIZdhMzZTDYVI+RucYaVF1OJhj58i+LYRC8dQt95kU4rDODlwRfCMQm3gSCUA/L0uFAglPzceCTvToIIn4PYmXraZWhWye2X3a2C7E3w6Uq0ZwecLBKQmCINsO3Fpz4nU5l4ZBIYIEUPRzGNXUUmvLsmG2FvpMBm3T/lsnbn1p5WK2fHp3z6YOVf7BwzCckpZz4OTDAze/IqVsWV1dDXt0b+5sbzpz4zVevihPiCkXkQBqMykAlrcE5YsUCrhYZErnxkYh8TwQQdq4mS6Z2e9TePLBS+++x2V5OhnfODClpn0sqwAuTzg4Jdl18vGyvQ/LuS7zR7VePqs/kUh8/ymy29TjRT8nAFg/rdPg3i1NjHTVI1p+lZS07NW771x5/p1JI/3TyzUiLvveJ6w6XgnYNJK3i2EST2pnxJbBSF6+JJ0r5tBIMADoMMjOtgZUConHl0Sm5LNpJEcLHQqZmJ7FNzHkAACQnsXPzJOk5clWT+8xqHfL2nkT4PKEg1OMF69D1xx4PHVwC2sLQ4FI8u5zzPmnUUkZxfynT60aMKhvWwIBzOeLm/ZbzxUqLIy1j63ybd3it3ypRWJpfGLmmp3XI5PzEIAwZUDTJYcD6RRiC1tdFzsDIgFkseipGTwalZSVK3oVngkSQCqJ0MbJIFcgDUnIc7fkYIoZw1VA8OD2diEx2QZMckyOOCdPUmIlkUQAujc1tTTTWbtoBJNJq7V3AC5PODhFIAiKIEjpyPuMLN74+ScDvxXVWdFlUob6NOnRxuFrZPrYwe0MDbSrfB1RFP0Rk3L51rvrL6PMDVgnt00cv+CUXCz+kSagUkkkImihzwQJxJdf05g0ki6bSiISqESgqZ0+iUi88DK2lYNuhkAhV8C5fJlIpppsGnCo2XyZoyknPlNgrMNg0ckkFAlL4StfJYLA9rk9J42u7aWrcHnCwaksExccu/BUlWpOX4u+f3HfPj2qnooXRVGBUHLy4suQr7EsOoVMJgpEMi0WjUAADXTZOTwhDCPBMdkxaXwmhZgnVvh4mmlzGBQSNmfkC6RnX8TY6DPaNTa9EhjnZs5J5iss9FlBUZkl3mVAK8sb75OU28badJkCRkBC4OlpdjZmtf+Lx+UJB6eyhHyL9x5/wMVKb8eiAS09HX/HuhQTlxpw4922gA9KH+6WTgYforL12RQmnUwhk4w5lKYOWPVzCEYQBAFBUCqDzr+IKcxw0siU42Khfe1DEodO8m1rc+NNfJ4EIhNB9RQoAABYGrByBdJC+z3mh9nBfvf6cSwmln639oPLEw4OAMPI3JUnd6+fUH6ufi6Xn8cX2VpXMb0RiqJiiezY+ed3n4QY6jCDonNAEEhRS7GCRd7SSb1aWQeGpiYXeEsWossk92hh+TUm+0e6QAGjft0cTz+JRlBMjGhkwujODmee/NDoqn5oSd+H76Kvv8AGfQtGtl7578A6VBgGlyccHODg2WfL9j0IuTLf0gJLU1sTxMSlzdp07fWXBOVaf0sHfZEcBkAAgtHI5GIe3pjlSIuqy8Ys1jCExGSo8rcMbG9PptM/hsZn8iQjOtqdfPxD6W0wzsc1MCwNhRQT+jVbcTRQ47vTKMQLm0d261Dbyy6UAJcnnIZOeGSC18h9AAC0czO+eWRW9Ya/ymSKV+/CV++4dXjbhI+fIg7fCAkryPrk3dgkODqnfxvr0NicxCyhQKIhDcuITg6NG1kuPfhUvbGnpylfpCABwPuYHBlUQWSfEiad/O3GQsM6WIgYlyecBk1mFq/NyF0ZXFX5OTaDsmhsm7mT+/z+kfP5ws377wV+/JElkGflS+UQQgCBvi2tbr5PBADAy15PW5fDZFCiYtLzRXIikZCUU2yWBwAAh0Z0dzR+9TVV+acxh3L/mP/0lf/L5YlJZJIekxyZKTTUon1Ty/xdGmM25fn/5lqaY3Xo6hx1ZhaKg1PtIAgyffnZQm3CPI8kcgcb40lLT7M8Fxw6V2zYUklQFE1Kzek4ZNOqzRd4uVxYAZtwKFBBXQEiCHTxbuxozAIAIE+iYJHQGy+jQCKxs4eFMi63BHwpnCeQMGmqOBiBHBk+94SBFm1g9ybhKfln9/n37ODmZK5NJZZpL/NwMgp7sLKOahM+esJpuKAouvHgvY3Hnqs39mppN66/x5Yzr6/smWio/8uuTKFhseeuBL4JTwuN4zqYaRNANDaND5UOSClI/OTloJcvgX+k5btbaMlg9HO8huxRprp0O0NWYGS2rTEnNVdEJQA+LSxAIoGbJ0nNEUWk8t2tdXw6Nz14/nV+8ShlbP7obnFl72RmHVmk0wg+ucNpoHB5fIsua9VbaBTiq5P+j1+GzJna/5cOBUHwg2fBK3fcbuNuIZLIgyLSE3Klft2dvkZmjPH1OnjhXVSGKtmbOvocGggCNoasoOgcTystsRSKyxUXmpMYVJJYBnVubgUJRctm98/Kzpvx3618sYJNJ9MoxOx8KRaK7GEan5qXnCc3ZFO83c15Ejj0R0aeSM4XK0wN2F+uLawrDgRlgcsTTgMl4FrgyetBfbu6uzuZkEnEsPgcd0cTB2tDLQ6zfPcCdVAUvXj99fmb7xUo5pqUmi0wNWCb6dJZdEpSlkAGIU1s9RGQmJgjfvIxXn3Hjk1MUQSJSM5ztdJ98TWNQSG0dtQ3M9IKisqy0Kbq63PGDW47fPEFZaCvchjlZsZJ4UmbOWJ5LJWNs0e2fvIG8xigAcjnxKKwm5bOJo9Oz6n2qnN/HlyecOo5suwcFIJpJpiXYyFXbr3p3a05nU6t+mFligvXX32LSJJDcHxa3tOvGf1aWHDzxa9/5Co7jOxgJ1NAUqni/pc0FoMqEMmU4yJHM05MmkDpsgQAQIfGJi/D0tWP7GGt062t0/fYdB027fTjqML2f3waxSRxYRgmgODLyGLF9fSZ5JE9XM8++MYTQ3QqKfLOEn09LaDug8sTTh1DEBkNoAjb2akyndOPXSLbmep3aqfeGBYRb2FmoK2FmairAC9PsH7P7ZN3Q0gE0NYEUwEmjZTLlzJo2HAlIilPqlZgt52zoZ2ptm8fr/ErLvGE8jnDW2Zl551/WiQ6OiyqmT4DgZGI5GJRx/1aWZWQJ2dLbQs9JogiKVypjRHr7qfknxKHYa5Lz8qX6mszAs/NMTaqez4EGsHlCafukR8WIQmPMh4+sJw+KIqmX70FR6VbLJuq3i4QSp69+tK/V7HklpVEJpOv3Xpxz/WvhWMfJfocqhxC+GIFCAD9WlqSqZQrr2IKXzXVpQskCqFEZVWiU0gkMpFIJAxvb9OimZ2dtZG9rZmOdhVzLUml8pS0nMgfSZ9C4u68jz/z3yiXRtZAfQGXJ5w6SeJ/BykO5iaD+pbVgff8fdqBs84BuwnFyx8dOvM4PYu3Zv7QX3o7uVyxes/t3eff9vV2Cv6elpqt8uQuIU/KP2lkQp8WFs9D03NFch06qVsbh9Wz+iIIQiYRjY1064FJ6I+ByxNOXSV08ASHzSsZdhoGC5BYHNZvfONrx0mcYqOSH7EpzYbsIhHB4Etz7WxMK/MuEARv2HNz5/m3Q9rbJmQK3kZml+6jxSB3cDG68zkVQVE6lWRvrvPfbJ+2LV2rlroXpxBcnnDqKoLQiFj/VY2f/Y9YvG4tAsMxk5cRdTi2W5eUWIM7f/NdFk9kY8Te87/XZ7eNNzXWK/8trt//6LfqsgJC6GTCwWX9l+y67+Fs6mhtuDMAK/NdiIMJe/X0HlYWBm6NrGpUkhCpEJAXOJeTKCBdq/IrjHUUXJ5w6ioIBH1rOUJ3ch/zKePU2+VZOSGN+zWLeURmazB++80+cCkwbvHoNiv+9S3ryCiKfo1I2L7/lhgCCqt4l4BCJrZ2Mzu6foSZye/6ZKMoCiAQgCjg7Hg4OwZK/YykBACSIusVBt2O3vsG0dRVEXFfFjgZkKkiXVSQLSlt95KduxMotTf1ZRXA5QmnDsP78jVh0spmn26oN4ZPnkfV0bffvES9USqVx8SnhUYkT95wc9HYNivnlKlNUdHJY5YGOBnQ3kZkNLHSEcHAm4iiHG/2Rsx/hrYb2rt5lQvVwblJSE4MnPkc4ScQTXyonqNQFBFf6oZkPKtwX6LTHIbPTsxIH3pO/mIsABT3RydoUbtfoTh1BeoLuDzh1G1C2g0xnDfOdKAqiFcYGx/hOsjhyk6dPh3Uu91/9nXw/DMAAPRvaXNm7xRScXu5cggjkcpmLDt98UU0CABD2lkhBYEmJ9YNi0/MdHQw/xGTOmyg96+NiVAYlYmh+A/y8Eto2jGN3RgTc4ksXVnQSfm7CZU5LH1ELMnQFvukR9ui4rfFXwSJVhPp/Q6BhHpifcdNdzh1G7aXR+qEDUY9uxFpmI9l3s3nIJNOcSlZ5PJwABZb17Ol7fmD/qUPAsNwwLXXC3Y/UK6+uVhq3w5K6dPcnE4m8fLF3Tt76mizmjW2K/9MUEgB56Ugya/h9OdQxldA8Lky568IPUxsu4Rk303+rlKfF5Wp4mMIxt5wnJo8kSzo/a+TzD2BegQuTzh1G6atVS4EiROT2E4OmL38SwSBSqEaFrMHfQyOfPw5mQACRzeNKbE7iqJpGblisWzG1rsBGwbP33wrgSv9npx/dGnvPj4ty4lZwwZHAIpIBIrwu4qPawFFkf/kLwElPweAJURdc4LJCCQ9oKLuINmiifLd4YSiKsREK1/GgKtAvQOXJ5y6DdnNElDA0k9RSnmSxmPZlArqUKpQKKCFux/amGq/OT9Xi8NU31cskR049WTtsefKLLgLd97v1d6pd9dm7Vu5aMwjjsIQnJsAxd2E094iqfcBREMWlF8FzXyMiPMJDC2SbUd5RfJEcpuj3IBSgjFrOqZMTGqHM5TGZZrS6jS4POHUbcACK5IsWxWDpvgUSzLUJTGx0t5KePnCxOTsyAerKBRyYSNawIRZB95F57Do5HyxYu6gpisWDKeq9fk5RAKgrBjpk2VAzuUa+gjy0Ju01mOJJi4V9qS2XK48K9nbTUq7OHNMLEGrWDhhfQKXJ5z6gIL3M2Mkk4z9fBEE/Jnw//mbb2um91DXJgiCF226ePVxWLZQMWNA097dPVt5OKh3QPhZitiHcMJtOOUpgHBr/OQ/TqB6jQSZNgDFEJBjqX41QNKl+wYSWLooAkufLkAzrgJEE/rw1/VYm3B5wqknkHVUqeM80wMT9hyBxRISSzWPe/YqfP/mfwp7pqTlthmxI1cgczVmvgqYa2lmWHq4JHk0DUm99gdPH0X4mSCNA1KYKNmNYDoIiT8CQMXSGFC8zxCNsRLE8q+XoIidAM2OOfE7gVRsrFf/wB0LcOo24ph4kMWgG2seREilchRA6QWLegAA7Dv9ePm+RwM6u26c08fURB9FYDg5WPHjLBRzHZCnULwPUpth8cOKuEDp7V/wIfhtQPrAIKKZu+isC5qvyuVE0O8K6rZBhZ+R9MfUHjcoTj2xj/N2h+LjPCysb0g42bTiyWBdB5cnnHoILMOyuBGpRemcZHKFz8itLq4We1aOIhBAKOGT9E5bAIEBoCj5CQAQmJN5BDoHU6jkIOm1ltVzNiQjouO/RB0rODcKjtwKABoyZ9K6nSS7jBedcUZ4qirEPyHQh/8gGtqCICi6+S+SsBMAKLQBz8lWVcm4UOfAbU849QpIKErZfyp7y9kWuUVhcemZuZ9DYu6fmUNIeCq90AXJeVHG3oj4f83og14SdczJFl7gsAjpgxFofqjmvhQLAJEBUBmmIiWsZgzfG0Qdy6KWHiuhjEjJ1W4AlFLsjfMzMCkyn4jwFhS1MpzpA26RDOxQmVjyejnF1VdBQ1FxJsmimnSz1oOPnnDqCbBUFrtma97uGwCCgJbaLX4UxYjAEr7k5jg081bxsVJZECgdL1GbDiowRSHS14eg4OkleoCmk1HufUCqORxPBdWeNTmq0EKvDorAwv0mAFKU/IDkOIPec6/k2TYoTCVPBON29EFPCSQKnJ8uDmgFyJKwRsPezBF3gAYDPnrCqfMgMnlIc18oOq2whdbUsXBbHv9adscHQESVP578xWBFiDfd5zDRqBG9vT/iMVz2ZgsUtQ87CMOVaNIJjsXKdpYP0dBdozZh6kYgEow8kfQHhS2oAittAHLMC14mUbteoLhg+ih5sQ4KXVl0TLvuQEMCr3OHU+dBIVhdm7Cnrp5u4TbZui1jVOQvHzPvlfiCs/CMFyLiEZi6tG6bWP48Wr/3INGwMtqEDdnSyoxSQeUSJP2RegsiwDIQEBh6oJ43y19EcRkEc5MFh4zVtQn7XPYDgIYELk84dR5hdGyJFopeUToBEASJuubMKQKi7ahfPTLK+yg6pis83RSKegCABLJNS9aEZ7ReTwmGnSueecCpgsPOcGZJZYTSQoWHOBqnmSSblqzRL1EEFj+cJz5rCciKMiVgH8R4HElXzYzVAMAndzgNAgKNxeh7DkpfLLnU+Ff3RQXZoJaN6FQTgq43zWcr2aEzyb4TACvkkffkT8vLdw5II8UXnAESCzQeSWAYI8IkNOsyAGmYZhKNsbMi0Dmyr9flL4YDqLx0H0qzsUADA5cnnAYEycSNNV0qDVwBhR0C0GL5wsuEYknzuSK52R+Q/YAFEaLDhwCyCcllAtllHNVtANUNRSR8RdQdKPIUkvlY8xEgIZpyBC7j8ATjPvQ+ZwlMzK1UfGc+HFsU6FsCsqU70MDAJ3c49RwEghKPnkHkqvEISKLSO21hTkoGDCsx16PbMMeFyoNWA7IfRY2KdCh0gyTAUbCXITzVDc6OpbqPZA5/xJqhYE7KJrquq+yZUY0Zo+MYQ2+hCCQNPIQN07h3yz4TewCselW+OgouTzj1JCq4LAgkktWksdEL1mVevY3IVcVUCHQt9ohzjJGxBNMeAFBm8jaazxXZuwNIxj3NLyMSNP+J9LqHYC9TcLSp9PlCOD2c1m4uezbKno3SBn4muUwk6GvwPge1WtD7v2dNTkWl+eKA9uITBqg8AZWJUIWs7A8JqqdhaCDgkzucOg/TpmTyudLYb14e0mlIyuoDrk/P0gz1lY1EA1vG4PuoKFd8ZxyaWVKDKN6HCQwd6PvGis+ArA0oUqHwnVA4lmkXIHFAMo3UYj+tw16QQkcRGFBI4NwYReQjODOU3m0dQc8GSvwoPKwHyFWRzAS2ASoTohDmXoBTCD56wqnzgCQC0VZDzJ0wJq5wm0ijer67xWja6KutT+zs9Yp8vmpfECSw9FnD7zL9soi2fkU7U/XITsOg1GcAXAmHKVkayWFW0Z8QH5VkKV4NER5kCHaDwv264lt+AJFB77yQOegYQcsUW0w0cKT5PKS0PkpqNJ5o7Us0aYdKeIBcQ7wLBsUcJLEBtCDBU0MCHz3h1H0IBLK+HhxXtAwvjokHAEAUlwCLRFpNi5bqnE5vi/53Te7ha9xTd8yOLTEd0r/oGBwDRt8TiGyPLHA3FL6cYDmFwNBCMtVMTuUCUtkA0QSAi6UZwCDZ0HqeIVm1QvLThac6ofzXmMoQmQCRBhJJIKctwaQjydSeaOwOkqnsmZhoojBUVOMAJCgTh0MZUYhMRmxg1qeaDWoRiiRfwhLehMR/DIl9GZwsUas9X0k8bPUszXQcbI0tTfV7d3Q1MqhseQwURblc/uvPMa8/xwR+iAlL4gG/x/DujY//V6xgkZInr8NPXnr15GOCUFbW4kyl6Oph7mRn6mBj1KqJlbWlIZtVlFCtQnK5/Okrzt5+h/0mawhjHXq7JhatPR36dW1SYXk4dWQyedj3pKdBMR+Do+8HFaSy/A30meSnp2fY25qpN6IwEjlwhuBRUZAdva9X48uYsfnrgAnOZ3eT2UXFOBEIipu9gXv8JiYdzua2R9doebqXKBiHIhAq5BI4hrLPB+SvS0a0aIZoSrQfAEcdUP4FajUjOY6gePgDMoH86yHFl00afQVUUG1Yk6NFZ9qg+UHlvYPLBka3pUBDokbkSSaTX7j2auXRVzl5BSUDq4m5g9zXLxtdmZ6HTj1af/JVnkBavZ9NFLytREtScpbrgC1IDSi8Novaxtlo9Zx+Lo2sKqy2GBmd4j1un0j6Jwb/RAJ4bJXv0L6tK+z59Vuc/+qLX+Jyq/cETq8eOLhfW/UWFEVjxi7hXS7mh+0lDQYAIG7m+vwXQW6vz5G1sDwEhaSfvJg8bTO2BQKUVvaNAvbSNKVkQSR88Z3ZaNqpypwY2eMQFHeT2mEJycQDhSHZ2z1Q9G5Azi1Z7qkUlI63iQZ2kssVJ0hhTRGANA3F++or1Wx7yszOm7jgmG7rpf5bH1SvNlWSa/c+cJovmLfnEa+6tUkjEAzXhDZhFUeEsnsfk7xG7WN5Lli3+0Y+v/IhYzULjKB+q64KheV9ubHx6e0Gb2w99kC1a5NGQBDUGt2tRKMsF8tyqTdpoCI6JWbOWhQuNrY18RtmH3iMoMMCUED+Luardc/vkxbJMksWKCfQOawhJ5n+Ukr7cyCrlHyQdAj6bUn2w6jdHzOnCigtRtK6/icPPig8xBId1YbCVwLy3Aq1CaDaUJr0Vnw7UplPqkh8AzQkqtP2NHvdhVM3P0M19HutCBhGFq0POHjzSw0dv2crG+Av8d/p19vOvT220ndI31ZA7UAskbHKmH5GxSS3Gb1PKv+tqW45ODsUm9kp0fIo6bIoSUmj6ulyGruwx3YVnHkSA660P7ZOPUZXp3kz16CAb13HoInY8png7OPQ80853Vs5XNiunigKEykyleoxiuoxCpWLAeVsAyQARBKAIFBWDBR2Qf7GT/Y0DwC1mH7fkPSnv/RxiDYdsMlkYlF4cDlA389QnHoADYbqmdxlZPG6j90Vm1XmE97D0ahHG8d+XRq7OFmRSL9QI1AokggEErlCkcvlO9qbl1PY59q9D2OWa05W37G5zZieTdp6OVkUz9z6+8QlpDf21eDm++DotPaeFZRFUweC4KTkzBdvv19/FfXyc3xZQ7LR3d0O/zde40tyuSKXWzk36Erz8k3YxA23Nb6UFbiOqem7SEzObjlip0Cswc7ibK3X29tlZG8PKwsjGo1SvacKAMC34dPFN4qicC0vbzTu64NNyaNiw1uOBKQKk33/mk8YWSKLACQQRo1bKLpXZLcCAEB35iDLZTMo2lplvReUESX/sApOfgjAP3OcF0C0X0xg6ym+qOVsKh+CFnNspCzkIhSiKsFSIfRBX0nmvxyX03Dlicvju/XfnC/U4FFGJYH/ze45ckDrcmSlWsjM5jn12qhQ1gNSw8PJ6MHxmUxGTRWery55UkcBwS/fhvefg5W0Lc2IDnbHdk4Dap58vrDNiF0J6cV+fko2+Hea809vjXst23p5V8CH0u0PD/i18XImlJFgpFpIO3k5Zdqmwj91hnZ3OPMfZj9SQN+7/SN6/xUAALP/ZpnNKanvKIKk7DuVvrB4HgICyBrsbb9rFUVXlcVcc91Nbpzs2TIk82eNOZBM930v+7AdSTlfmXOm+twmaNlLLmJJxCsJyHFhjvoEUmr2B1VL+N3bRSiSdJt4QKM2De/cKOP1psmjOte0NgEAcOfZ19LaBADAsbXDa06baggyidjVu0n26/XtmxRk/ynOhVexH7/E1PQ5cHl8H7+9GrWpu5fNlFFdNe4llsg0atOKSZ3btXKtUW3C5nftPEB20Z0mT89BFNhaAYFMsjy8TNmYunhPyskAFCm2ggwSCBazJjiHXCIZqq0LI6jw0ssQ086hvcYLwiI0viNIIpMMnZjDr7BmwnTfEKLVaABkSV/+S/fZC2p7VXjCJLsxZLvuslcLf+ljovwIxQ9s2bEh8Lt3zI5DdyITVCXG1Fkxoe2RzRMolD/kVxUaXSz1hJK2zgZODhZA3YTBoF3aO6l0O4oC919r/rVUFxlZvDYjdnyN12DVnuzb4uoBfzpds/tNWESRG6Q6vTr8wuigylDNTImcIgcCBZeLKlQhLGwnB725I5TbaTO2Z90stsan6tPIvknELdbQjiXaZc++fm8x+rNdt6x7T8p6a5BAIFk0ZQw4y5qeTe95Gkr8zBj5img9vJyzJTdeQPM5Lr7ZF0nXPH0uB9mzCVBOAtAA+C15+hQSvfl/Gp6WQ7u6Lpo+QGOd1RoiK1vDc95Uv+hmrYtw2MzpQ1qUbv8a/rveQ+UQ9CXazmdDcpYG9+U1/7TbtmQwgVCml0NaumbnMnoNWJpKQ2LQdecPLfxTHpcCC4uMocZThgHkgocljCSOWJpy4LSGI7CYzie3mh1eCLBK6i+cmpvguzBIt2XMvA2SpGJpwtUBCUSirhXFpRuBTGX0D6ANeA/qlcoLzrClDf5K9V4vfbUeSdEglBWDSmRP/LBYmfrObynIsasatAkAgC2LfCt01cGpDEbq042fyAvmLDVB4NuwXtOOaXxpx9we86b1JxLLW9bgC/9yyJjFRDW3OAnEfVN0fzKtLQ23YEWilKQt2BO7dW/pI4BEotm44W6fLoG2Rfk2ixAruPuvhjn2C3bplRpwFfk5OisLslVL1uj3LH8pY0wMrcctWq97TL9U1sQfJEMHUUA3KGxt1T4mAABI5gvxtclAfee35Olh4PfSjWundDLQK3PJA6fWcunW2z6zzkhKOQRQycSrO8ZMGdOt9j9yiBSK9hisHpySrBM/LdYFWE+bQGvjqvoDRnNXnIydu6GEP5QShrWFZ+h9vSm+Zb0RFJeR6rfhE7tlaI8x3CevIbGknLMCyVSirh25UV+yQ08CxxThJkju+KLi3x0CI6knZEGHgXpN1eXpzYdvWfySFnEWjdSna7PfPiscFXEJpWK4AMDcVNOD/TdAEHTD7ht+q69p9Fl7eWpajw5N6spXojsccyZQIn0cIk4tdgFNl09R/zP34NXwnpMgiQZxIZDJdruXu369AjLLW1qRvQyP6TMr2NA7xK1f5p1K+S4R9e0YA++xpySwpgjowz6T3LcAVUX+bqbsyxWg/lJ1eXr3UVXOVB1tDt1At25bfGoPudz8U3fDSrc3bVRx/pDKA0HQgo0XNp5+XfolFpX4/tyMxs7WtX/cVIhOOy9QvyjsQxBYLIpNv3M7vSXF4qLEr0JC2wyWpGCVCErDdLRtkfvWeFVF0ygIlsekJA5eGkTz+OTcPXnPSeGPmAqnfiCNRTL2oHdYoMwPxZyUR+l0k2jRHdRqWunMcwrF54WI6HfjSeuhPP3viYbqFxQK+c/YQes9IrF00EwNZiACARzQrTrHMv7Lzxy69rl0u5OVXuT9FY1drIE6BZFKtT61vvDPPLU4YSUWsyaQbEzUW+Dv6eHNhuV9/VbWMS2XTG0Sf5/iUKkyBEh8TvrCvRFNhn42bB/q4Zuw96g0W8PSdmkIDC1qk34M34es8SGsGSLm5DzG6BhqrzukJhtA3V4adyE6LWCM+ERgVjZOvs5R9YX/PJEGz2AqhVzWqjNO5fkYEjNyzsm00nNnOvn58SlGhtUzueMLxP3/2RsUna0heZuF7oszsznsX8iaUHvQbdsiram9LBTzDsu//wqWyoi0onuSoqNtfWJVTKepxes4iX+0HGu8aZrFzAmgJvM/zcTIPexG+skryf6bVHEtFYFK5LKIhKwFB7MWHMTUx0xHZ7iPTufW9EZ2VCMDQrkZPkECEaRrAXQtop4d4KDZA7YhgKejqy1gYfdxqQs3BNh1XdlxwqHS2gQAwL0D/7g0qp7hTD5f5Dl4q0Zt8nIweBvwbx3VpoKiLDTd8T9/0jxJakBJ64xuay+DBWNK7oYCGYsPhnUbB4nKjM0y8RvcLOsFw7sq1lUklZe7PSCm96wwu96fWF7BDj5hLYfHrduZ+/p9YW48nGoLarHptiYrt2SQl7Ot0acrlQ44qj6Gzz5yO7CymcOqxqAuLme2TqhkUEv1QiGC/bu4HVw9nK42CvgduDxBp7G7YlLzS7/0T79mu1f/cj04JacvPPPfUkZa7mrCmE25c3Sqs2MF8yxYLg9x7AlnYEYZkom+W8gVSvGEKnI+P9S5D5qrOTulzdWtBr27lHP8nIcvEv5ZjWRXv6wQLPSZHZoyHO2pJkY0QwOikTbIoJHYTIBAIDGZGtONE+m0ssoR13XwbJmV5erTCM1RcDWJpQFr5XSfPp2asKtvLBP6Lb7LxIMShYbUgIvHt1syvS9Qi8kQyMMjkyuUJyKFYrV/adzQhQCMQpm5wg9fdbu3U+9A4XCaRtwJdeuLZmuIo44ftCCzdROnm3vInGKiVoh+j466sY8TN+3L3nQWqFaQ5BzBuacCoNJpDwiA1el1RkPq5wSwloruxr03mR7zS/zfe/QO0MDw7eLq6WpBZ1TPoAlF0Q+ff7QZu1+jNq3+p8Pymf1J5Tpe1iG0O7QiWxdkmEPQ1D2nSsTZYT6THLbxIg3pT5WI3339Ytgx68bD0jsqIVDINqvmevDe0Ds2Bf4iCJA4ZoU0Mwuoj9RSeXr0SYPT2tqTb4G/R/eWfyHf064LH5oN2enYY+2pgGdIGb+TynPz0acempzCSUQwYNOwBf5964QDQSNN+Z5KQ2IxHW6rUutKngTnBhblWlECgqC5/3ht/wHlHCRh+JIvzr0FUdFlvgud7nbvuMPzo1hmu79H0uIdQH2kPk/uhrS3PbXb/6+8dRUSqqRn5L7/FLX9/PvQqHSkuEEwkyuavvXe6RtBZ3f+Y26qKoL0q+w4fHfF4eel21k08v2DEzyaOgA1RsiVuQ7Fs4P/GVi21rpTBnIPX8eu4caTuu1aEYqPDUECwWbV7G/PPisik8s6CJSY+b3pMNaQ9vY7VlIMNCRZBwkEndaezdNfJW8/nr5sP/A3yAt4lPvPQL22peL76ji1dPTUADEx1hvYp83r8/9y3286vXZw6Q5B0Tlew3cmp2pYaysfGIYXrj6rUZswJT08qUa16e9ivlz1fBK9DM7/FFK6A1lLy/nBEUCvgpw/wsuBIY49f0xajmgKglFiMW+iR04gZ6zmbDM1TWy36aKEGowV/yvg8lTrIJNJg/u0yni11tOxZG7PfKHMtf+WTE3pGcoCguCZq87vvxVa+iULA1bMvaXNGtsC9ReagZ7dg/0ACbvPoztMUvA1GMJpxka2J4s8OctEAuWdvfeJ2SJm3np5Xn5ZM8pGR7a4xdymutsDfxgEiZu+rixLWR2lmuUJQVEYrlcX6G/BZjHuHpthpV9ywQ5G0EMBLyt5ELFY2nfy3tP3NGhTMzv9D5cXmBhXc/heLUSnbQt2P1VdmYwjFzX20e/eyWT/v5U8IHf/tRDzruHD/EWJSRo7MMzNmr6/5Pj0CGj5R2PjJU+DY1ds0Rjk3ODkaUKPRqUbZTKFVFp2nXicX4HNYkwYWqxikpIrdzXEoJQml8vvMnzLqxANyYkcLHTuHp+pxWE2hC+EQCY5HP2PoIe5CKQvPyDL1Vw8xtxvpPbIonDiCoBg0c334U4DPrl1y30aCMs03PPabZs3j3pmcXI50eDPiRR3+6XcJ/WnmkvV5cnVSYOxUyiS8PJrS8mjekALN8vSa2lx2eLklAoWkgVCUZexu7+maPAb9Gnj8PnakgaiTUpITKb91R1AQX7EqIEzYamGvFQggWB/aDWj569Zl5GY3Njes4ONOnz3+1e9ZrrqmCBoMsK3WcxD832LAa0/FOwV138O791HoIHLU/vWbqUbc/Kl3+PrpwvGX4FFJ1dhsf9bZJJV17XRaSXtIyAAzPBtdnXflD+ZyLSWoN3Kw+wkVmJXGhSZe/eFxj4ECsXx2AaS5S+X80GlckHAiwi3wUEMz9iV2yRJKeo2IAKVYvrP0OapgbpLR4FUMlDzxI5aqNHKVueo+m1qoK/d3UtD/Nf+45XKeoNTQ7x4/bXbxAMyTWXmlvi127CkvATY9Ruzob7aw7pj3kyjlpblykTR03ULuki0rmrBMQTN3XI+zHOoPKvkFJJAItmvnOee/ER/ZlHG4RoCScsPbdKvHvhq/tZTdEAnDZk9HoekXbnzriZqozdAvsXllPCBUqKxxhymTW/DB887x5doyPa7c1G/ZTMH1Bun8Kphf2wdpY0jplBT1pS1yEXR1rL7338AreougURdDoGqOa0QmcO23brYSxqsPdoHoNbgd4Fk5H8fOA0S/4VK3bVFnob1b+VsqiH53NxtdwXlFrmudrS16qcl5dZDDUaEzk3NdHU0XPadJx/3nnGydMAKk0J4dGDC5GHeQA1jV+VBx5+CQCa7Xj9CtjOTvI8IHzuzLCcmbU93pxfHQU4VS5CROOwKJ3GOxza6xz0s32f9N1EEx0f4TIRE4gYqTzQa5dKBaRRyyYNw+VKTDqu+RWpedq0JtLU0hBRcDoxTQDVVNaCmQRBk15G7D4I0ONr17eFRogWC4OWbLy7f+7B0ZzqFeHPP+LatXICax8JMs0d7XOIvu5LWHGQtTpPgKyQXM/GVd5lniyUjV0fLvbH5IcxWVXNQ9HQdd6xslvWS0a8FUDMl16RBUV+a91OU4aVV+/ldE6mNhcH+hX00vtRh7L7N+28roD/hhTGokwYvBwAAjp59BtRBRCLJPwtOrNTk500kgMN6epZo3Hzg9q6LGsZZ2mza63OzWnv9CW0CAMDKwtjTXoNC7f9fZR21/gxEKtXl3nHQUjt57jbexy9ldTPx7WN1drVyva/mIHPYbpcON427rzdrqNJ9tHpB47nhPhMVajW16hC/ezlAEBw5yPvo6iGl15ekELL2+Ettr0UHTj/i8gQabSjVRQsPJy87DfFQC/Y+Wrn5QnZO3Xh6yOWKhOSshevOGbZfcfF5ZOmyx6Y69KSnq7SKDxUzs7gbT70ufXEtdGjf7yxpZP9Hg93mT/YpfSc8DU6267YqMjoF+iPPqspAMzZsHvWU1sIlbuhCSYqGehNKjIb0M947ByDWeKQ0VV/PbstiL+En3emDqt0mJQ+JC7XzEcUmNKB0dCX4HpXY1/9YOq/Mijp6bGojWyMjQ+22zkYcloZZ/cfv6VwRJFdAUqnsfVgSv1RhdAaNkv12Y1nHT8vkth+9OyNX81NCn011sDbQ1WHTadQmtnomur+cPqmlp6Nd8RzV5aSjWzbBu2trx59THgONB8zLFwmE4qTU3MefEjNz+OmZvMhErsZaKUqaWutc3Du59NHef/zeZcpxjbuY6NBYNZBbmUQitG5qtXdNsZoCSuQKaPKiE5dfaE4NSCMTnCz1DPS1tLVYRmyKu1NBwpNfwUCf3a1jybltlYFl8phpK4VvQlwDz9IMNX9NAAAk7z6Rvmhf5Q9LbWzn+vI0iVHFFF2QWJK6/0zmimouEgXqMO2u7dBtraGwa/2Xp4KHP/Tv6rNnH3+HaiaupXx5wnyCM7lew3Zy+eUVHfsdRMHb/kq2TBadvHx8u+kTexI0JUUsR55qlNJXo5DZ684fux5cQ+97evXAwf00ONNXmcTdh4VPPrvcOKgxy7iS1DOXUqduBsp+eKhDtDRo8uESWee3nMVRGE46cjp75QlEUJ22bfsH+3Q6tK4TmXOqOeaOQiHt2+gX+2DZknHVefdUHhMj3egHK9b6d2VS6snyuZ2Z9v82Dk98tmbmpN4atQkrqeJgDtQydq8Y+erkVDODulFSzGr2FOvtC78OnVyOK6PpqMHGa4tVTygHOIOHiH+3YDJIJFpNm+CR9tz60kaiSbWFRsb4zEhc/wsjwfozeipBQlLG0s1X30Rk5ORXw3BGi0lZNaH9FL+iGrDl8+VrzMxNN2KScgWSCsqNVRIyEcz7uLV0e7vBm77EaQ7jqgJ0CpHDonk4Gq7y7+nibF1J9+6wiITBc06l5GjOnF0TUEgEXlDF9SNzuYLVWy/dCUrK4lWbafbMmoGD+lb/8w9FUWFMHNuhvCxdaYcDUmZruAdKY3t3j36XYumDfxPBt4ho3/lQUka1HI3aydXl0gEym91w5akQqVSekpbzLTYrOiEjMysvjy/OUrNVM2gUE2NVoS42i67FZhJJBAM9bRMdmhaLpq/H1tFmsZj0ssYOFSISSeKTsqITcxPSublcvkgszczKF5b9cOOw6Ab6xTJMm5tgq1E9vF3dHDWbmXNy87Ny8rO4otQcUVZOHgTB2Tl5hUuWqWlcqbykRFqZ6ZPIRA6bocVh6utpWRqwLE119PU4HHbVHbhEIklWTj4vT/QHvlNTY91fynYAwXBKak5scm5Mcm5OTn4Ojy+XKZLTueXsYmWuTyIVjYL1CuyGVibaA32a/62gHBRB0i/fShm3tsKeWrMHOm1eUe0nIIqJS15/iH/hye8fimCi43hnH8fVGWjg8oSDU59IPXMxdfLmCrs1ywkks2rEWxiWyRLW7M49eBX47ZmBxenVxoN7l2N0+7vg8oSD88twX72PHfgvKirPwGR7e4d+t441d3ERCMoMuJ2ybCea9VuTekbPFk6ntpG1auNEr8FFruPg/D663q3sHx8AaeVFrvAuV7oYVJUgkEgmYwa2SHrlEn6V3KRSBdY1Ir7/McSpZ/6nL7VwIoWPnnBwqogg7Pv3FmWWLAXZtGYJT0jMP1RsWcbjpe09nb2x6sUY2YM7OJ3YTKBoDmb+K+DyhINTdVAEDW07RP6lZCI6JeyJ3Rvt2/SHnYyyX7xOHL4UyavSjI8AOgUe1/J0B2oHuDzh4PwWCoHwx6h5okcaYh5BJtX5zRlWo79QCEcUn5i640Te0dtV2JfRo7nj8f8o+n8/D319licEQREU818nEgi12U0WhrHoOhAEiVV1nvhjwDCCAigBBKvs51Evv00Uhr//M1+oqUQFe0y3Rkf++1snjMJw1rNXySNXVMH13OzAfFO/EX/3UtdbeZLLFX0m7X8ThhUCOPffyIHdqydQKy4+bcPRpyAIzB3X2dHGaPmuWzk8kY4Wc+O/fSnkquRpjUvIaDt6N1+sMNBhRtxewmBUMcfQn0HXa4EMQjk0YvrbilfWq5fJK87/7y4WKHNu3aCBvVWVV2oVaacup0zdVLrd4vQKk2EDgb+KODk1bdcp7v4yE8hohOhgZH9ik1aLvzbXq+2P6yqDoij/p1eIsJocx7EszgnpFx6EBtwPjUzIliugK4/CLjwIvfIoVC6vYmIpCIKRn5Fctf9JoSjIoiAulfHuD1D4HC28XLUN0/FDXL5dBXVL+jqlrToM/e3M3wwLM/vty7ykwU6f/0d2s6jkXnB0ZlT7CWFtRkJ/KR9LvR09FVS1koslWNoDLQ6zuiYjIrH00t3PUhgd0dOdw2a+CfoeGpvTxFa/XctGVX6LfL4IQRAymcQqI0Vv7UEolCggiEGnUf9ISn+N36aOdm300ClElp0TNXSO9F2EeiPVw6Hxi3MEyp++aGWhyMvPPHUtY/cZJL2yuYYMFo+1WjadUKUpwl+Qp1lLjx9/8L38Pq+OT/Zs5gjDyJugiLmbb0Ym8dRfNdGhX9szoYmrTdCX6N5Tj4oVyLKxrZbOKarfjSDI9CUnzzzG3qV3O8eLuyfdeRg0fOllLMSBSXr1vznWlsaFnaUyeVe/vV8i050MGR9urwAAcNycozffxQIAcH/fBO82LqnpOe2Gbc8SKvx6N9m3bqzau6BbD9xcf+I1AgBmhpzgKwtYrJIyAcNIhxFbv8Rk2+rSX15eoKtTLOpl55Fbyw+9AgDgzt6xndo2kcrk/8w/cf1NDHbarW0v7J2qrlxRsWkdxuwRSKGH+8e1a904JS2n5fCdeUJZWyfDmydmD5i0+3UElsH+3Vn/Jq4l6/d+CYtrN+4AVsXL1uDFmdkMBk0kkZ46/2zh/pJZ9/q3tDjw30QtDvPm/ffzt9xO58vVXwVBYNvMrsMHttPiMAuNCxAEv34fvu7Qo/cRxQK7ejQ1/ndKz3atXEUiSavBm+Myhd3cTf6313/qwqPX3pWXENVSh/rq4gIDfW2FArp+7/28Hfe4gmKn4Wql8/TMXDabgaIoL09w4MSDTf8LUu/AoBJnDHBfOMuXTqeu2nZl2/n3AAA8PODXrpUrUItBYThy1hLBiSeA2m9Lf+Yw262LgFoGLJH8GLtQ8OA9oKhEKi4SaHVqjeHAnn/My7zqY4rbHzXUdyzB208/FAqo5dAtPaefKqFNWP4TnuToWcx1LTgsTjlf2HAGu/+U5PL4LQZsUGpTI3OtHYt9FQpoxf5HqldFUJvRe7Nzisp5wxAik2GTuKgssVAkRRAk5qc3bXwWNrSOiEzKEmId0jKKzkQuV4ycfXhtgTaZ6NIfHp5cWpuUfInBMtLGcSUpaTklXoqNy1RuJKVgL70OilJqEwAAd9/FzVh1HlHLup/Llwmk2Ezw8cuwgkK+MmWStog0fr5A1Ka5KkvUyMUXoFKZiM/f+aTcoNEoZDLpyr2Phm2Xl9YmAABufkgODU8QCiVrjjwvoU3KWeS8PU/MOq3uNGq78hp++55g0X5p71lnSmgTJgehGUfOY5WXUtNz4zKxS/o4JD01Pbd8bcKuBk8Wl5iRnZPfqOdavzU3SmgTAADhibxngSEQBI+bd8yiy9oS2oRdHBm85eLnsIh4LOw5TpUROCPrF2q4/xVAItF5/xbrc8WS/+TsvZhy8jxQyyDS6c6X9zbnvXN8dZTdv30FvSE0cfTKYNvuWfcel5WmvXqpeobj+MerCrevPAwZt+QcZu03YL8LmKunWzS4CLjy/Hs89qO10KEFXpxvoK9dmYOLRJLuo3dGpmOy4mJj8Oz0LDaLLi8eWJsvlB0893zlnKobHaUyeat+66KzsYQKJCLhzfl/jQxVwcnVyNUnYbPHZTjZm1amc59OjXeef6uAEL5AnJmVZ2ZalBsXRdFrD0KU28v82pPJpAt3VL/nf/o03bVmdOlFFoHaes2uJb6ThrRRbn+PSurvfzSVJ/kYmTF/y/XjG8cu3nWPL8NuuB5e1ud3TaLRKkhip63FVM/3tP3ks5V772H5G5pZ3z08TT2Ud+n6Mxlc7DRa2eveP7eAUmqC8/LN16svopRjurt7xnRo2xSoFxgO8tH18f7WcYw8DJNX7Lk4awfL3k67/a9V+vwDEEgkbS9P7Yue2DD2Y3D81BVwqadUIXAmL8F3UYIxy/H6AS131xpd2qtx03hGtqpQbZ/OrpXUptT03Cb9/1NqU39vp3cX57NLjWiUGZ02n3nz9KXqF/urSCQyn/F7lNrk7mic+mJNTWgTZq+RwSP+PaG0m1SIo60JreAHnMuXvvmCzUwLefL8S0bBAMRCn9mlQ7MCo5VKfYb28vilu8TZyXLfcpWsx8ZnoihaaNq3tzOtUJt+ieMPMOkBAGD04LaltQkAgKwc1R1iY8Bs41WrZ22/ConJaPLuotH6yaqE5QrkR7dpOc9fA7UVEAR1vTw9g+955r2zPruO0b1kVvsiMoQ/Wo/94t4v98mrmrNf17qVu/DIBMfemzK42ErBmM7253dNUn8UF7JuamflxqJd90S/nvorPTPXqdf6j1HYI2J4Z8c3F+bXhFn6xIq+/byxGg1RKXnzttyozC5sNmPDZNUY+/q9Ik8/GIZXHFZN4sYO9NJ4TSoPiqLZuUVrSWQyqZunlXJ7f8Bb47ZLPoVEq09Iq4WyrnDPLh4EAqatcVki3VaLN+y8CkFwvVmxIZBIVvOnNo6+DRqpLPpxPWdJktKA2g2RRjUc0tvt1lEvabDNvV0EbSY2uC0FFJUa22fOR7on9/X7mvjK/pw8Hbz6mekxX/2/TosF4ZHJJbr5TD6i3FgztcuhbWXmJxzQy2twW8xy/D2Ru27Hr3lzhCfkthu+I7cgSZ5fX/eDG/2AGmPjXFUZm+sPvyQmqUxU5TNyaCdtBjbKuPUuITJadX1yuIIcLiYoIAj0bl+y8kp3/5Mlrq1L95VCYbEsgOFRSeHfE8K/Jzx9Fbpo640Fu1TFnPt0bozVjJjR/+SaQVQypnoCiaLDhMPGbZf4rzqfULlzrgzjV1wqcZIW3lilJhaL8ePuUu/G2OQXQYGNZ99peS3qNHLbrYcqQ1s9gG5q4hH1SH/xKKDgCoc59sm5VbMBw9WIQWfv5hmBnry39o8PcIaohgUliOnq/9m0Y3rAdaRaS7f90dETCBb7r0BQfqlqnVyhyoBKQsuzvRGJhH2b/KwLnkh7r315/b7YOm75pOSKM/JVUy0yIieTa6TEmBIbK+MLW7CoUYEUchu4VSqteIpHp1G7FVSyxSx3Nz8qH0pfIpLSC6o8EAkE10aW5V9YEASScyVyRbEb5ei1T16j9nmN2tdvztn9F97kixUgCJxc7bt4Wm9lh6F9W3M/bH5xbDKh4DkpksGnbwe7Dtjq1HNtPr8a8nCCpc4zT6QyJpoY6dw//W/Omw3/+Kiyo32Myhyx5IJB60XBocVmuHUXIo1qu3pe09j7oCVm4ogbuiD95r06NEgk0qi67Vs1OrvNSxrsnv6UM8mnxHgK4QmS/dZ9YnklnbkAKxR1TJ6mDfIUft5W4n/r5k4luu1bqqqbuuzwi33H78NlV1Vgs+hLJ3ZSbi/ZcVtR/NdYDj08LR4enkSnYqp05G7Eok0XgZqkWzvXtq6qocFRTXEPpfHt7KbcePstSemFeDIAWzvDNlb0Kz2ze7jfr8SFFXzeWqKSsE8756WTuw3vgY2VlLw+OXVoP5WxvJAWHo6Cz1u/31o4baBnwZQLSMnkdxmzS1Yq4eevcnLd0NInqd6BTqfu3jgxP2jzidWDzAtK6YhlcHu/gw+f1VRVhT8P1VDf89tD4/+mEfTYySNXpByqeoKBvwhFR6fR3o1eks9NEh+Ybp1FbVXsV5wxectndsuYuevl3JKL9XXe9uQ3uN3lbaoKRYv2P912TOVJoJFRg73H+WDG1OCY7JlLT1T+Xdq1cHp1UjVz3H/lUz//w+XooHJ40siiTLv+25CSU1R1aDTK5f2TlduL9z6KjqvYIaOrt0pE3n5NEYokyalZd4KwVXxzXbpvvypmsPZp77xsao/jm8bNGKZaORq9JCAvX/OwyNLccNuKEV8uz1X++T0571vB6v4fgEQiDuvXOurJWp9WKrevYzeDa62neBUgUMiWcyZ5xD9mDvNOn7v7x5ha5wxVeWhGhuYzxzd9EeAlDW6a9JA52rvwJe7BayGmXULaDZXz8mqvPJELJtu/VMnap2OT3fNUJQ/WHn6yaPPlcso3Lpzai1mQFeza+6SIAg+GSuLSyPrqNlWynqfvo0fOOap0m9IICIIWpqoyn9tOFhsBBb6PiMrCpqgUItixbdHYRB0tDmvXApURyn/DzQrPjcGgrZygyvZ/4tzjgDufldutPO019v8R9wsZ8pf797YxwMYm8en5Q2cdKWfUGRWdWrhdevG0kjhbqOopffv+C2UgFQooLUvl0GzAodeyEOBqgEChuJ7Y6RZ9W8Hlfmk9SJpZi+q8Vw2qoYHrsV1e0mCP3ECr/63FrFQ0svxTTIhJ5+AmfTIu3qiCWaoGzS5KBvdtvegANjF5+CmJ7bmgxH22yb/T9Am9SuxCIBD+GdWFRqVO2Yitdu27+EGXSVo0Q7N/k7Wl0fEV/Ycvu1KFc/Pp3OzVaY73uIOYw/eb6Gkrz57YPEFjTxAEN//b5/Gw3Zgf07Pwa57zMQMNiPncFz7Yx/o0MS+74M/4we2OnHkWkVnZwPHhA9pvPftWokCXHytah/brUyw4s41Xo7cRmOl6xrb7s3eoTN2FvDs3w1JTBVA2mxF8e4Vzj9UZ+bI3YWlLdt7attD37KVn/lvuKy1ESlAUKCzsvMyvnaO9xY+Yisd9pdk4p3e3aScxWT8ftOPCxxI6E3hqalM3O3bzBco/la+ixQPrlvv3qG0pCqoLhoWZy50jkEAQ3n2C46VdDMtaVxOsCpCYTKNBfYwG9cEsayia/zUice3OpHFrk8av4wzp0uhMxQV+qnn0xGGQC++fEjeSsZHes2NTmtlh7oUIisJIsf+8PMzcS/5pTLHSL0otOHpwuwMLVcq19sSbhRsuKOvTKlvU7S99e7Ya37vIl8+7qTmNWizjH61gL7V9iz61h5vt+fVDlNsXH0cMmLxHUoaDkpODReLjFZN8m+syySgKYOcPI8pfUStn47v7J+xeN4ZY4OxfWEekcOSoXLx/dnmxgbZqDEInE9wb2yiFr7CP+raFqe6/4zuxftazphDBVRPbd2xfzGVx+bSeKyZ4azOxD1viwsIIKpFiiwyFR2TTih5FFAp57zJf5fbBC2/fBUUYG+hgGUvUdldqk6eT0fUdoxdP71fimitdAQqhk1UfubSMtGnpennrKBdLzKdM/fg/bwBsObKJnYH6uyuvqoEWbdqQlqnP15gWVMopfEfSXyrTUkOAIEjmcNzfXyGQSdLsXxj+135AEMu8o+3u1vTacS9pcHP+e5O5oxMXbo/duCf77hO0Ep4r1RMSjP48SsHqDKi5A6akqo4FXbCO2AcoGIOUtbv6S6qWcrupH6T0YZU/uQrfpfxntfJTKH9CyvMv8VtVHqz881Q/ybI6K08YKTCKFeQ4wij/fH5eVuyf8qwqeW2V3wJ2fQq+pnI+WiU/l8aT/Pn9F94AaiepdnsAIPDz44KVfwucOoTy+wYriqKvzxkLcHBw6jT1apyMg4NTn8DlCQcHp5aCyxMODk4tBZcnHBycWgouTzg4OLUUXJ5wcHBqKbg84eDg1FJwecLBwaml4PKEg4NTS8HlCQcHB6id/B9glI8Jk6RPmwAAAABJRU5ErkJggg==";
+let activeSceneView = 'bench'; // 'bench' | 'boxed-exploded' | 'boxed-closed'
+const benchRoot = new THREE.Group();
+scene.add(benchRoot);
+const boxedRoot = new THREE.Group();
+boxedRoot.visible = false;
+scene.add(boxedRoot);
+
+// Layer groups for toggling & dimming (Bench mode)
 const layerGroups = {
   power: new THREE.Group(),
   kelvin: new THREE.Group(),
@@ -487,7 +570,7 @@ const layerGroups = {
   busbars: new THREE.Group(),
   isolation: new THREE.Group(),
 };
-Object.values(layerGroups).forEach(g => scene.add(g));
+Object.values(layerGroups).forEach(g => benchRoot.add(g));
 
 const clickableObjects = [];
 function registerClickable(mesh, infoKey) {
@@ -499,7 +582,7 @@ function registerClickable(mesh, infoKey) {
 // 3. BUILD BMS PCB (REV 3.23 — 160 x 110 x 1.6 mm) + 3D COMPONENTS
 // ============================================================================
 const pcbGroup = new THREE.Group();
-scene.add(pcbGroup);
+benchRoot.add(pcbGroup);
 
 // Load actual Rev 3.23 PCB top texture
 const texLoader = new THREE.TextureLoader();
@@ -752,7 +835,7 @@ registerClickable(db9Hood, 'J501');
 // Cell 1 (left, X = -108.5) -> Cell 8 (right, X = +94.5), pitch = 29 mm
 // Rear face: Z = +48, Front face: Z = +113, Center Y = 16 mm
 const packGroup = new THREE.Group();
-scene.add(packGroup);
+benchRoot.add(packGroup);
 
 const CELL_PITCH = 29.0;
 const CELL_X0 = -108.5;
@@ -921,7 +1004,7 @@ addSeriesBusbar(cellCentersX[7], cellCentersX[7], CELL_Z_REAR, 8, '26,4 V (BAT+)
 const shuntPos = new THREE.Vector3(-124, 0, -52);
 const shuntGroup = new THREE.Group();
 shuntGroup.position.copy(shuntPos);
-scene.add(shuntGroup);
+benchRoot.add(shuntGroup);
 
 const shBase = new THREE.Mesh(new THREE.BoxGeometry(28, 6, 48), MAT.darkPlastic);
 shBase.position.y = 3; shBase.castShadow = true; shBase.receiveShadow = true;
@@ -959,7 +1042,7 @@ registerClickable(shBlkBms, 'R_SH1');
 const fusePos = new THREE.Vector3(-148, 0, -104);
 const fuseGroup = new THREE.Group();
 fuseGroup.position.copy(fusePos);
-scene.add(fuseGroup);
+benchRoot.add(fuseGroup);
 
 const fBase = new THREE.Mesh(new THREE.BoxGeometry(24, 9, 52), MAT.darkPlastic);
 fBase.position.y = 4.5; fBase.castShadow = true; fBase.receiveShadow = true;
@@ -979,7 +1062,7 @@ registerClickable(fBody, 'F_MAIN');
 const loadPos = new THREE.Vector3(0, 0, -162);
 const loadGroup = new THREE.Group();
 loadGroup.position.copy(loadPos);
-scene.add(loadGroup);
+benchRoot.add(loadGroup);
 
 const lBox = new THREE.Mesh(new THREE.BoxGeometry(86, 24, 30), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.25 }));
 lBox.position.y = 12; lBox.castShadow = true; lBox.receiveShadow = true;
@@ -1273,7 +1356,7 @@ createWire([
 // ============================================================================
 let simMode = 'idle';
 const particleGroup = new THREE.Group();
-scene.add(particleGroup);
+benchRoot.add(particleGroup);
 
 const PARTICLE_COUNT = 72;
 const particles = [];
@@ -1402,8 +1485,9 @@ const labelEls = labelDefs.map(d => {
 
 function updateLabels() {
   const w = window.innerWidth, h = window.innerHeight;
+  const isBench = (activeSceneView === 'bench');
   labelEls.forEach(item => {
-    const layerVis = (item.layer === 'always') || (layerGroups[item.layer] && layerGroups[item.layer].visible);
+    const layerVis = isBench && ((item.layer === 'always') || (layerGroups[item.layer] && layerGroups[item.layer].visible));
     if (!labelsEnabled || !layerVis) {
       item.el.style.display = 'none';
       return;
@@ -1414,6 +1498,7 @@ function updateLabels() {
     item.el.style.left = ((v.x * 0.5 + 0.5) * w) + 'px';
     item.el.style.top  = ((-v.y * 0.5 + 0.5) * h) + 'px';
   });
+  if (typeof updateBoxLabels === 'function') updateBoxLabels(w, h, !isBench);
 }
 
 // ============================================================================
@@ -1738,6 +1823,8 @@ function flyCamera(posArr, targetArr) {
 }
 
 function setCameraView(view) {
+  const isBoxed = (activeSceneView !== 'bench');
+  const cy = isBoxed ? (65 + currentExplode * 80) : 16;
   const presets = {
     iso:        { pos: [-45, 225, 255], target: [-5, 16, -5] },
     top:        { pos: [-5, 315, 5],    target: [-5, 12, -10] },
@@ -1745,6 +1832,10 @@ function setCameraView(view) {
     connectors: { pos: [-15, 95, 95],   target: [-15, 15, 5] },
     power:      { pos: [-155, 145, 40], target: [-60, 15, -80] },
     cells:      { pos: [-8, 115, 215],  target: [-8, 16, 78] },
+    'box-iso':  { pos: [215, 185 + currentExplode * 70, 235], target: [0, cy, 0] },
+    'box-front':{ pos: [0, cy + 35, 300], target: [0, cy, 0] },
+    'box-top':  { pos: [20, 320 + currentExplode * 95, 110], target: [0, cy, 0] },
+    'box-side': { pos: [295, cy + 25, 25], target: [0, cy, 0] },
   };
   const p = presets[view];
   if (p) flyCamera(p.pos, p.target);
@@ -1861,6 +1952,620 @@ renderer.domElement.addEventListener('pointerup', e => {
 });
 
 // ============================================================================
+// 11B. BOXED / EXPLODED 4-LAYER AVIONICS BATTERY MODULE (TB17 / GTU CONCEPT)
+// ============================================================================
+const BOX_W = 186, BOX_D = 134, CASE_H = 88, WALL = 5;
+const MAT_BOX = {
+  aluDark: new THREE.MeshStandardMaterial({ color: 0x3b4252, metalness: 0.72, roughness: 0.34 }),
+  aluLid:  new THREE.MeshStandardMaterial({ color: 0x2e3440, metalness: 0.78, roughness: 0.28 }),
+  aluFin:  new THREE.MeshStandardMaterial({ color: 0x222731, metalness: 0.80, roughness: 0.26 }),
+  navyRim: new THREE.MeshStandardMaterial({ color: 0x1e3a5f, metalness: 0.55, roughness: 0.38 }),
+  aluBand: new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.86, roughness: 0.24 }),
+  strapOrange: new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45, metalness: 0.1 }),
+  rubberRed:   new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.55, metalness: 0.05 }),
+  rubberBlack: new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.55, metalness: 0.05 }),
+  brass:       new THREE.MeshStandardMaterial({ color: 0xd4a017, metalness: 0.88, roughness: 0.22 }),
+  ledGreen:    new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 1.6, roughness: 0.2 }),
+};
+
+const boxLayerCase  = new THREE.Group(); // Katman 1: Alt Alüminyum Muhafaza
+const boxLayerCells = new THREE.Group(); // Katman 2: 8S1P Hücre Paketi (2x4 dikey modül)
+const boxLayerBMS   = new THREE.Group(); // Katman 3: BMS Rev 3.23 Kartı + Bakır Baralar
+const boxLayerLid   = new THREE.Group(); // Katman 4: Soğutuculu Üst Kapak + Kutuplar + CAN
+const boxWiresGroup = new THREE.Group(); // Dinamik Kutu İçi Kablolar
+const boxGuidesGroup= new THREE.Group(); // Dikey Kesikli Hizalama Çizgileri
+
+boxedRoot.add(boxLayerCase, boxLayerCells, boxLayerBMS, boxLayerLid, boxWiresGroup, boxGuidesGroup);
+
+// --- KATMAN 1: ALT ALÜMİNYUM MUHAFAZA KUTUSU (GTÜ Logolu + Yan Etiketli) ---
+(function buildAvionicsCase() {
+  // Bottom plate + navy chamfer rim
+  const botRim = new THREE.Mesh(new THREE.BoxGeometry(BOX_W + 2, 5, BOX_D + 2), MAT_BOX.navyRim);
+  botRim.position.y = 2.5; botRim.castShadow = true; botRim.receiveShadow = true;
+  boxLayerCase.add(botRim);
+
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(BOX_W - WALL * 2, 4, BOX_D - WALL * 2), MAT_BOX.aluDark);
+  floor.position.y = 6; floor.receiveShadow = true;
+  boxLayerCase.add(floor);
+
+  // 4 hollow walls
+  const wallH = CASE_H - 9;
+  const wallY = 5 + wallH / 2;
+  const frontW = new THREE.Mesh(new THREE.BoxGeometry(BOX_W, wallH, WALL), MAT_BOX.aluDark);
+  frontW.position.set(0, wallY, BOX_D / 2 - WALL / 2); frontW.castShadow = true; frontW.receiveShadow = true;
+  const backW = new THREE.Mesh(new THREE.BoxGeometry(BOX_W, wallH, WALL), MAT_BOX.aluDark);
+  backW.position.set(0, wallY, -BOX_D / 2 + WALL / 2); backW.castShadow = true;
+  const leftW = new THREE.Mesh(new THREE.BoxGeometry(WALL, wallH, BOX_D - WALL * 2), MAT_BOX.aluDark);
+  leftW.position.set(-BOX_W / 2 + WALL / 2, wallY, 0); leftW.castShadow = true;
+  const rightW = new THREE.Mesh(new THREE.BoxGeometry(WALL, wallH, BOX_D - WALL * 2), MAT_BOX.aluDark);
+  rightW.position.set(BOX_W / 2 - WALL / 2, wallY, 0); rightW.castShadow = true;
+  boxLayerCase.add(frontW, backW, leftW, rightW);
+
+  // Top navy sealing lip (4 strips)
+  const rimY = CASE_H - 2;
+  const rimF = new THREE.Mesh(new THREE.BoxGeometry(BOX_W + 1, 4, WALL + 1), MAT_BOX.navyRim);
+  rimF.position.set(0, rimY, BOX_D / 2 - WALL / 2);
+  const rimB = rimF.clone(); rimB.position.z = -BOX_D / 2 + WALL / 2;
+  const rimL = new THREE.Mesh(new THREE.BoxGeometry(WALL + 1, 4, BOX_D - WALL), MAT_BOX.navyRim);
+  rimL.position.set(-BOX_W / 2 + WALL / 2, rimY, 0);
+  const rimR = rimL.clone(); rimR.position.x = BOX_W / 2 - WALL / 2;
+  boxLayerCase.add(rimF, rimB, rimL, rimR);
+
+  // Official GTÜ Logo decal on Front Wall (+Z)
+  const gtuTex = texLoader.load(GTU_LOGO_DATA_URI);
+  gtuTex.encoding = THREE.sRGBEncoding;
+  const logoBadgeBg = new THREE.Mesh(
+    new THREE.PlaneGeometry(118, 52),
+    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45, metalness: 0.2 })
+  );
+  logoBadgeBg.position.set(0, 46, BOX_D / 2 + 0.35);
+  boxLayerCase.add(logoBadgeBg);
+  const logoPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(108, 44),
+    new THREE.MeshBasicMaterial({ map: gtuTex, transparent: true })
+  );
+  logoPlane.position.set(0, 46, BOX_D / 2 + 0.65);
+  boxLayerCase.add(logoPlane);
+
+  // Aviation Spec Plate on Right Wall (+X)
+  const sc = document.createElement('canvas');
+  sc.width = 512; sc.height = 220;
+  const sctx = sc.getContext('2d');
+  sctx.fillStyle = '#f8fafc';
+  sctx.fillRect(0, 0, 512, 220);
+  sctx.strokeStyle = '#1e3a5f'; sctx.lineWidth = 10;
+  sctx.strokeRect(8, 8, 496, 204);
+  sctx.fillStyle = '#0f172a';
+  sctx.font = 'bold 42px Segoe UI, sans-serif';
+  sctx.textAlign = 'center';
+  sctx.fillText('26,4 V · 2,5 Ah · 66 Wh', 256, 76);
+  sctx.fillStyle = '#1e3a5f';
+  sctx.font = 'bold 28px Segoe UI, sans-serif';
+  sctx.fillText('8S1P LiFePO4 · AVIONICS BMS', 256, 128);
+  sctx.fillStyle = '#475569';
+  sctx.font = 'bold 22px Consolas, monospace';
+  sctx.fillText('DO-311A / DO-160G · REV 3.23 · 50 A', 256, 174);
+  const specTex = new THREE.CanvasTexture(sc);
+  specTex.encoding = THREE.sRGBEncoding;
+  const specPlate = new THREE.Mesh(
+    new THREE.PlaneGeometry(88, 38),
+    new THREE.MeshStandardMaterial({ map: specTex, roughness: 0.4 })
+  );
+  specPlate.rotation.y = Math.PI / 2;
+  specPlate.position.set(BOX_W / 2 + 0.5, 46, 0);
+  boxLayerCase.add(specPlate);
+
+  [frontW, backW, leftW, rightW, botRim, specPlate].forEach(m => registerClickable(m, 'box_case'));
+})();
+
+// --- KATMAN 2: 8S1P HÜCRE PAKETİ (Kompakt 4x2 Dikey Aviyonik Modül) ---
+(function buildBoxedCells() {
+  // Base Y=0 inside boxLayerCells -> sits inside case at Y=10
+  const modW = 148, modD = 94, cellH = 65;
+  // Bottom & Top dark insulating spacer frames
+  const botFrame = new THREE.Mesh(new THREE.BoxGeometry(modW, 6, modD), MAT.holder);
+  botFrame.position.y = 3; botFrame.castShadow = true;
+  const topFrame = new THREE.Mesh(new THREE.BoxGeometry(modW, 6, modD), MAT.holder);
+  topFrame.position.y = cellH - 1; topFrame.castShadow = true;
+  boxLayerCells.add(botFrame, topFrame);
+
+  // Brushed aluminum compression side plates (like reference image)
+  const sideF = new THREE.Mesh(new THREE.BoxGeometry(modW + 2, 24, 2.5), MAT_BOX.aluBand);
+  sideF.position.set(0, cellH / 2, modD / 2 + 0.8);
+  const sideB = sideF.clone(); sideB.position.z = -modD / 2 - 0.8;
+  const sideL = new THREE.Mesh(new THREE.BoxGeometry(2.5, 24, modD + 2), MAT_BOX.aluBand);
+  sideL.position.set(-modW / 2 - 0.8, cellH / 2, 0);
+  const sideR = sideL.clone(); sideR.position.x = modW / 2 + 0.8;
+  boxLayerCells.add(sideF, sideB, sideL, sideR);
+
+  // Orange center compression strap (matching reference render)
+  const strapTop = new THREE.Mesh(new THREE.BoxGeometry(6, 2.2, modD + 5), MAT_BOX.strapOrange);
+  strapTop.position.set(0, cellH + 3.2, 0);
+  const strapF = new THREE.Mesh(new THREE.BoxGeometry(6, cellH + 5, 2.2), MAT_BOX.strapOrange);
+  strapF.position.set(0, cellH / 2 + 1, modD / 2 + 2.4);
+  const strapB = strapF.clone(); strapB.position.z = -modD / 2 - 2.4;
+  boxLayerCells.add(strapTop, strapF, strapB);
+
+  // 8 upright ANR26650M1-B cylindrical cells in 4x2 matrix (pitch X=34, Z=40)
+  const xs = [-51, -17, 17, 51];
+  const zs = [-20, 20];
+  let idx = 0;
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 4; c++) {
+      idx++;
+      const cx = xs[c], cz = zs[r];
+      const cyl = new THREE.Mesh(
+        new THREE.CylinderGeometry(13, 13, cellH, 24),
+        new THREE.MeshStandardMaterial({ map: makeCellWrapTexture(idx), roughness: 0.42, metalness: 0.18 })
+      );
+      cyl.position.set(cx, cellH / 2 + 1, cz);
+      cyl.castShadow = true;
+      boxLayerCells.add(cyl);
+      registerClickable(cyl, `cell_${idx}`);
+
+      // Top polarity cap (alternating + / -)
+      const topPos = ((r + c) % 2 === 0);
+      if (topPos) {
+        const rr = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 11.5, 0.8, 20), MAT.redPlastic);
+        rr.position.set(cx, cellH + 2.2, cz);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.8, 2.0, 20), MAT.nickel);
+        cap.position.set(cx, cellH + 3.2, cz);
+        boxLayerCells.add(rr, cap);
+      } else {
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(11.0, 11.0, 1.0, 20), MAT.nickel);
+        cap.position.set(cx, cellH + 2.5, cz);
+        boxLayerCells.add(cap);
+      }
+    }
+  }
+
+  // Top copper/nickel series busbars connecting pairs
+  const busPairs = [
+    [[-51, -20], [-17, -20]],
+    [[17, -20],  [51, -20]],
+    [[-17, 20],  [17, 20]],
+    [[51, -20],  [51, 20]],
+  ];
+  busPairs.forEach(([a, b]) => {
+    const dx = b[0] - a[0], dz = b[1] - a[1];
+    const len = Math.hypot(dx, dz) + 14;
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(dx) > 1 ? len : 14, 2.0, Math.abs(dz) > 1 ? len : 14), MAT.copper);
+    bar.position.set((a[0] + b[0]) / 2, cellH + 4.4, (a[1] + b[1]) / 2);
+    bar.castShadow = true;
+    boxLayerCells.add(bar);
+    registerClickable(bar, 'box_cells');
+  });
+
+  // Pack Main Output Tabs B0 (-) Left-Front, B8 (+) Left-Back + 3 NTC beads with Kapton
+  const tabNeg = new THREE.Mesh(new THREE.BoxGeometry(16, 4, 16), MAT.copper);
+  tabNeg.position.set(-51, cellH + 5, 20);
+  const tabPos = new THREE.Mesh(new THREE.BoxGeometry(16, 4, 16), MAT.copper);
+  tabPos.position.set(-51, cellH + 5, -20);
+  boxLayerCells.add(tabNeg, tabPos);
+
+  [[-51, 0], [0, 0], [51, 0]].forEach(([nx, nz]) => {
+    const tape = new THREE.Mesh(new THREE.BoxGeometry(11, 0.8, 15), MAT.kapton);
+    tape.position.set(nx, cellH + 3.8, nz);
+    boxLayerCells.add(tape);
+  });
+
+  [botFrame, topFrame, sideF, sideB, sideL, sideR].forEach(m => registerClickable(m, 'box_cells'));
+})();
+
+// --- KATMAN 3: BMS REV 3.23 KARTI (160×110 mm) + YAN BAKIR BARALAR ---
+(function buildBoxedBMS() {
+  // Centered at (0, 0, 0) inside boxLayerBMS
+  const bPcb = new THREE.Mesh(new THREE.BoxGeometry(160, PCB_THICK, 110), pcbMaterials);
+  bPcb.castShadow = true; bPcb.receiveShadow = true;
+  boxLayerBMS.add(bPcb);
+  registerClickable(bPcb, 'box_bms');
+
+  // Heavy side copper collector busbars (like reference render + Rev 3.23 power rails)
+  const leftBar = new THREE.Mesh(new THREE.BoxGeometry(16, 4.5, 44), MAT.copper);
+  leftBar.position.set(-69, 3.0, -28); leftBar.castShadow = true;
+  const rightBar = new THREE.Mesh(new THREE.BoxGeometry(16, 4.5, 26), MAT.copper);
+  rightBar.position.set(37, 3.0, -45); rightBar.castShadow = true;
+  boxLayerBMS.add(leftBar, rightBar);
+
+  // Raised key 3D components on boxed PCB (MOSFETs, 8 Trafos, R25, JSTs, ICs)
+  for (let i = 0; i < 6; i++) {
+    const m1 = new THREE.Mesh(new THREE.BoxGeometry(10, 11, 4.5), MAT.icBlack);
+    m1.position.set(-36.5 + i * 11.5, 6.3, -37); m1.castShadow = true;
+    const m2 = m1.clone(); m2.position.set(-31.5 + i * 11.5, 6.3, -20.4);
+    boxLayerBMS.add(m1, m2);
+  }
+  const bR25 = new THREE.Mesh(new THREE.BoxGeometry(46, 9, 9), MAT.ceramicWhite);
+  bR25.position.set(-37, 5.3, -48.5); bR25.castShadow = true;
+  boxLayerBMS.add(bR25);
+
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 4; c++) {
+      const tr = new THREE.Mesh(new THREE.BoxGeometry(12, 7.5, 12), MAT.ferrite);
+      tr.position.set(-20.7 + c * 14.5, 4.5, r === 0 ? -6 : 13); tr.castShadow = true;
+      boxLayerBMS.add(tr);
+    }
+  }
+  // J202, J201, J203 white/black JST connectors + J501 DB9
+  const j202b = new THREE.Mesh(new THREE.BoxGeometry(25, 7, 6), MAT.jstWhite);
+  j202b.position.set(-54.5, 4.3, 49.5);
+  const j201b = new THREE.Mesh(new THREE.BoxGeometry(25, 7, 6), MAT.jstWhite);
+  j201b.position.set(18.5, 4.3, 49.5);
+  const j203b = new THREE.Mesh(new THREE.BoxGeometry(6, 7, 17), MAT.jstWhite);
+  j203b.position.set(-74.5, 4.3, 30);
+  const j501b = new THREE.Mesh(new THREE.BoxGeometry(14, 12, 30), MAT.steel);
+  j501b.position.set(78, 6.8, 3);
+  boxLayerBMS.add(j202b, j201b, j203b, j501b);
+
+  // Compact external R_SH1 (0.1 mOhm) & F_MAIN (125A) integrated on BMS carrier rail
+  const bShunt = new THREE.Mesh(new THREE.BoxGeometry(14, 5, 22), MAT.copper);
+  bShunt.position.set(-69, 3.3, 4);
+  const bFuse = new THREE.Mesh(new THREE.BoxGeometry(10, 6, 20), MAT.redPlastic);
+  bFuse.position.set(-69, 7.5, -39);
+  boxLayerBMS.add(bShunt, bFuse);
+
+  [leftBar, rightBar, bR25, bShunt, bFuse].forEach(m => registerClickable(m, 'box_bms'));
+})();
+
+// --- KATMAN 4: ÜST KAPAK + SOĞUTUCU BLOK + HAVACILIK KUTUPLARI (+ / − / CAN) ---
+(function buildBoxedLid() {
+  // Navy anodized lower flange (matches reference image)
+  const flange = new THREE.Mesh(new THREE.BoxGeometry(BOX_W + 4, 5, BOX_D + 4), MAT_BOX.navyRim);
+  flange.position.y = 2.5; flange.castShadow = true; flange.receiveShadow = true;
+  boxLayerLid.add(flange);
+
+  // Dark anodized aluminum main lid deck
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(BOX_W, 8, BOX_D), MAT_BOX.aluLid);
+  deck.position.y = 9; deck.castShadow = true; deck.receiveShadow = true;
+  boxLayerLid.add(deck);
+
+  // 14 Machined Finned Heatsink blades over the rear/MOSFET zone (Z from -56 to +16)
+  const finCount = 13;
+  const finDepth = 76, finH = 17, finW = 5.0;
+  for (let i = 0; i < finCount; i++) {
+    const fx = -74 + i * (148 / (finCount - 1));
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(finW, finH, finDepth), MAT_BOX.aluFin);
+    fin.position.set(fx, 13 + finH / 2, -22);
+    fin.castShadow = true; fin.receiveShadow = true;
+    boxLayerLid.add(fin);
+    registerClickable(fin, 'box_lid');
+  }
+
+  // Front raised terminal deck (Z from +24 to +64)
+  const termDeck = new THREE.Mesh(new THREE.BoxGeometry(BOX_W - 6, 5, 42), MAT_BOX.navyRim);
+  termDeck.position.set(0, 14.5, 44);
+  boxLayerLid.add(termDeck);
+
+  // Helper: Aviation Brass Stud + Protective Rubber Cap (Red + / Black -)
+  function addAviationPost(px, pz, capMat, infoKey) {
+    const g = new THREE.Group();
+    g.position.set(px, 17, pz);
+    const hexBase = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 12.0, 5, 6), MAT_BOX.brass);
+    hexBase.position.y = 2.5;
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(10.5, 11.2, 4, 24), capMat);
+    collar.position.y = 6.5;
+    const boot = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 9.8, 17, 24), capMat);
+    boot.position.y = 16.5; boot.castShadow = true;
+    const bootTop = new THREE.Mesh(new THREE.SphereGeometry(8.5, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
+    bootTop.position.y = 25;
+    // Tether loop
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(4.5, 1.1, 8, 18), capMat);
+    loop.position.set(11, 13, 0); loop.rotation.y = Math.PI / 4;
+    g.add(hexBase, collar, boot, bootTop, loop);
+    boxLayerLid.add(g);
+    registerClickable(boot, infoKey);
+    registerClickable(hexBase, infoKey);
+  }
+  addAviationPost(-58, 44, MAT_BOX.rubberRed, 'box_lid');   // (+) Kırmızı Havacılık Terminali
+  addAviationPost(58, 44, MAT_BOX.rubberBlack, 'box_lid');  // (−) Siyah Havacılık Terminali
+
+  // Circular MIL-Spec Aviation CAN Bulkhead Connector (center front)
+  const canBulk = new THREE.Group();
+  canBulk.position.set(0, 17, 44);
+  const sqPlate = new THREE.Mesh(new THREE.BoxGeometry(28, 3, 28), MAT.steel);
+  sqPlate.position.y = 1.5;
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(10.5, 10.5, 14, 24), MAT.steel);
+  barrel.position.y = 9; barrel.castShadow = true;
+  const inner = new THREE.Mesh(new THREE.CylinderGeometry(8.2, 8.2, 14.5, 20), MAT.darkPlastic);
+  inner.position.y = 9;
+  canBulk.add(sqPlate, barrel, inner);
+  // 5 gold contact pins inside circular CAN connector
+  [[0,0],[3.8,0],[-3.8,0],[0,3.8],[0,-3.8]].forEach(([px, pz]) => {
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 12, 8), MAT.gold);
+    pin.position.set(px, 10, pz);
+    canBulk.add(pin);
+  });
+  boxLayerLid.add(canBulk);
+  registerClickable(barrel, 'J501');
+
+  // Glowing Green Status LED on top front deck
+  const ledBezel = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.8, 2.0, 16), MAT.steel);
+  ledBezel.position.set(27, 17.5, 50);
+  const ledDome = new THREE.Mesh(new THREE.SphereGeometry(2.5, 14, 14), MAT_BOX.ledGreen);
+  ledDome.position.set(27, 18.8, 50);
+  boxLayerLid.add(ledBezel, ledDome);
+
+  // 4 Corner stainless hex screws on lid
+  [[-84,-58],[84,-58],[-84,58],[84,58]].forEach(([sx, sz]) => {
+    const sc = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 2.5, 6), MAT.steel);
+    sc.position.set(sx, 14.2, sz);
+    boxLayerLid.add(sc);
+  });
+
+  [flange, deck, termDeck].forEach(m => registerClickable(m, 'box_lid'));
+})();
+
+// --- VERTICAL DASHED ALIGNMENT GUIDE LINES (like reference render) ---
+const guideCorners = [[-86,-60],[86,-60],[-86,60],[86,60]];
+const guideLines = guideCorners.map(([gx, gz]) => {
+  const geo = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(gx, 4, gz),
+    new THREE.Vector3(gx, 260, gz)
+  ]);
+  const mat = new THREE.LineDashedMaterial({ color: 0x94a3b8, dashSize: 6, gapSize: 5, transparent: true, opacity: 0.45 });
+  const line = new THREE.Line(geo, mat);
+  line.computeLineDistances();
+  boxGuidesGroup.add(line);
+  return line;
+});
+
+// --- DYNAMIC INTER-LAYER HARNESS CABLES (update smoothly with explode factor!) ---
+const boxHarnessSpecs = [
+  // Cells -> BMS (Red B8+, Black B0-, Blue J201 Sense, Purple J202 Balance, Green J203 NTC)
+  { fromLayer: 'cells', from: [-51, 70, -20], toLayer: 'bms', to: [-69, -1, -39], r: 2.2, col: 0xef4444 },
+  { fromLayer: 'cells', from: [-51, 70,  20], toLayer: 'bms', to: [-69, -1,   4], r: 2.2, col: 0x334155 },
+  { fromLayer: 'cells', from: [ 18, 70,  20], toLayer: 'bms', to: [ 18, -1,  49], r: 1.1, col: 0x3b82f6 },
+  { fromLayer: 'cells', from: [-25, 70,  20], toLayer: 'bms', to: [-54, -1,  49], r: 1.1, col: 0xc084fc },
+  { fromLayer: 'cells', from: [-51, 69,   0], toLayer: 'bms', to: [-74, -1,  30], r: 0.85, col: 0x22c55e },
+  // BMS -> Top Lid (+ Red Stud, - Black Stud, Circular CAN Bulkhead)
+  { fromLayer: 'bms', from: [-69, 4, -39], toLayer: 'lid', to: [-58, 2, 44], r: 2.2, col: 0xef4444 },
+  { fromLayer: 'bms', from: [ 37, 4, -45], toLayer: 'lid', to: [ 58, 2, 44], r: 2.2, col: 0x1d4ed8 },
+  { fromLayer: 'bms', from: [ 72, 6,   3], toLayer: 'lid', to: [  0, 2, 44], r: 1.2, col: 0x06b6d4 },
+];
+let boxWireMeshes = [];
+
+function rebuildBoxWires() {
+  boxWireMeshes.forEach(m => { boxWiresGroup.remove(m); m.geometry.dispose(); });
+  boxWireMeshes = [];
+  const yMap = {
+    cells: boxLayerCells.position.y,
+    bms:   boxLayerBMS.position.y,
+    lid:   boxLayerLid.position.y,
+  };
+  boxHarnessSpecs.forEach(sp => {
+    const p1 = new THREE.Vector3(sp.from[0], sp.from[1] + yMap[sp.fromLayer], sp.from[2]);
+    const p2 = new THREE.Vector3(sp.to[0],   sp.to[1]   + yMap[sp.toLayer],   sp.to[2]);
+    const midY = (p1.y + p2.y) / 2;
+    const curve = new THREE.CatmullRomCurve3([
+      p1,
+      new THREE.Vector3(p1.x, p1.y + Math.max(8, (p2.y - p1.y) * 0.3), p1.z),
+      new THREE.Vector3((p1.x + p2.x) / 2, midY, (p1.z + p2.z) / 2),
+      new THREE.Vector3(p2.x, p2.y - Math.max(8, (p2.y - p1.y) * 0.25), p2.z),
+      p2
+    ]);
+    const mesh = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 22, sp.r, 8, false),
+      new THREE.MeshStandardMaterial({ color: sp.col, roughness: 0.45, metalness: 0.12 })
+    );
+    boxWiresGroup.add(mesh);
+    boxWireMeshes.push(mesh);
+  });
+}
+
+// --- EXPLODE STATE & ANIMATION ---
+let currentExplode = 1.0;
+let targetExplode = 1.0;
+let boxLabelsEnabled = true;
+
+function applyExplodeFactor(e) {
+  currentExplode = e;
+  // Base closed positions -> exploded positions
+  boxLayerCase.position.y  = 0;
+  boxLayerCells.position.y = 8 + e * 96;
+  boxLayerBMS.position.y   = 78 + e * 124;
+  boxLayerLid.position.y   = 90 + e * 172;
+
+  const topGuideY = boxLayerLid.position.y + 12;
+  guideLines.forEach((line, idx) => {
+    const [gx, gz] = guideCorners[idx];
+    const pos = line.geometry.attributes.position;
+    pos.setXYZ(0, gx, 4, gz);
+    pos.setXYZ(1, gx, topGuideY, gz);
+    pos.needsUpdate = true;
+    line.computeLineDistances();
+  });
+  boxGuidesGroup.visible = boxGuidesUserOn && (e > 0.05);
+  rebuildBoxWires();
+}
+
+function onExplodeSlider(val) {
+  targetExplode = Number(val) / 100;
+  document.getElementById('explode-pct').innerText = '%' + val;
+  document.getElementById('tab-exploded').classList.toggle('active', activeSceneView !== 'bench' && targetExplode >= 0.15);
+  document.getElementById('tab-closed').classList.toggle('active', activeSceneView !== 'bench' && targetExplode < 0.15);
+}
+
+function animateExplodeTo(val) {
+  targetExplode = val;
+  const pct = Math.round(val * 100);
+  document.getElementById('explode-slider').value = pct;
+  document.getElementById('explode-pct').innerText = '%' + pct;
+  document.getElementById('tab-exploded').classList.toggle('active', val >= 0.15);
+  document.getElementById('tab-closed').classList.toggle('active', val < 0.15);
+}
+
+// Boxed 3D Labels (floating on the side of each stacked layer)
+const boxLabelDefs = [
+  { title: 'Katman 4 · Soğutuculu Üst Kapak', sub: 'Kırmızı(+), Siyah(−), MIL-CAN & Durum LED', cls: 'accent-cyan', key: 'box_lid', layerObj: boxLayerLid, offset: [106, 22, 0] },
+  { title: 'Katman 3 · BMS Rev 3.23 Kartı', sub: '160×110 mm · 12 MOSFET · 8 Trafo · R_SH1', cls: 'accent-purple', key: 'box_bms', layerObj: boxLayerBMS, offset: [106, 8, 0] },
+  { title: 'Katman 2 · 8S1P Hücre Paketi', sub: '8 × ANR26650M1-B · 26,4 V · 2,5 Ah · 3 NTC', cls: 'accent-green', key: 'box_cells', layerObj: boxLayerCells, offset: [106, 36, 0] },
+  { title: 'Katman 1 · Alüminyum Muhafaza', sub: 'GTÜ Aviyonik Kutu · 186×134×88 mm', cls: 'accent-blue', key: 'box_case', layerObj: boxLayerCase, offset: [106, 44, 0] },
+];
+const boxLabelEls = boxLabelDefs.map(d => {
+  const el = document.createElement('div');
+  el.className = `label-3d ${d.cls}`;
+  el.innerHTML = d.title + `<span class="sub">${d.sub}</span>`;
+  el.style.display = 'none';
+  el.onclick = () => showInspector(d.key);
+  labelsLayer.appendChild(el);
+  return { ...d, el };
+});
+
+function updateBoxLabels(w, h, visible) {
+  boxLabelEls.forEach(item => {
+    if (!visible || !boxLabelsEnabled || !item.layerObj.visible || currentExplode < 0.18) {
+      item.el.style.display = 'none';
+      return;
+    }
+    const vec = new THREE.Vector3(
+      item.offset[0],
+      item.layerObj.position.y + item.offset[1],
+      item.offset[2]
+    ).project(camera);
+    if (vec.z > 1) { item.el.style.display = 'none'; return; }
+    item.el.style.display = 'block';
+    item.el.style.left = ((vec.x * 0.5 + 0.5) * w) + 'px';
+    item.el.style.top  = ((-vec.y * 0.5 + 0.5) * h) + 'px';
+  });
+}
+
+// Inspector entries for Boxed Mode
+Object.assign(INFO_DB, {
+  box_overview: {
+    title: 'Kutulu Aviyonik Batarya Paketi (4 Katman)',
+    badge: 'GTÜ · DO-311A',
+    html: `
+      <p><b>True Blue Power TB17</b> havacılık bataryasından esinlenen kapalı alüminyum muhafaza konsepti. Sol paneldeki <b>Patlatma Kaydırıcısı</b> ile 4 katmanı %0 (Kapalı) – %100 (Patlatılmış) arasında açıp kapatabilirsiniz.</p>
+      <table class="pin-table">
+        <tr><th>Katman</th><th>İçerik</th></tr>
+        <tr><td><b>4 (Üst)</b></td><td>13 kanatlı alüminyum soğutucu kapak, (+) / (−) kutuplar, MIL-CAN, LED</td></tr>
+        <tr><td><b>3</b></td><td>BMS Rev 3.23 kartı (160×110 mm), yan bakır güç baraları, R_SH1, F_MAIN</td></tr>
+        <tr><td><b>2</b></td><td>8 × ANR26650M1-B (4×2 sıkıştırılmış modül), seri baralar, 3 × NTC</td></tr>
+        <tr><td><b>1 (Alt)</b></td><td>Eloksallı alüminyum gövde (GTÜ logolu, 26,4 V · 2,5 Ah etiketli)</td></tr>
+      </table>
+      <div class="info-box">İstediğiniz katmanı sol panelden tek tıkla gizleyip kutunun içini inceleyebilir veya üstteki <b>Kutusuz</b> sekmesine dönüp tüm kabloları tek tek takip edebilirsiniz.</div>
+    `
+  },
+  box_lid: {
+    title: 'Katman 4 · Üst Kapak & Soğutucu Blok',
+    badge: '+25 °C @ 50 A',
+    html: `
+      <p>Güç MOSFET'lerinin (12 × IRFB4110) hemen üzerine oturan <b>kanatlı alüminyum soğutucu kapak</b>.</p>
+      <ul style="margin-left:16px;margin-top:4px;">
+        <li><b>Isıl Kazanım (Bölüm 4.8):</b> 50 A sürekli akımda bakır şeritli kartın sıcaklık artışı soğutucusuz +64 °C iken soğutucu blokla <b>+25 °C</b>'ye iner (sınır ≤ 105 °C).</li>
+        <li><b>Dış Kutuplar:</b> Kırmızı koruma kapaklı (+) ve siyah koruma kapaklı (−) pirinç havacılık terminalleri.</li>
+        <li><b>İzole CAN &amp; LED:</b> Ortada dairesel MIL-spec CAN konnektörü (2,5 kVrms yalıtımlı) ve yeşil durum LED'i.</li>
+      </ul>
+    `
+  },
+  box_bms: {
+    title: 'Katman 3 · BMS Rev 3.23 Kartı (Kutu İçi)',
+    badge: '160 × 110 mm',
+    html: `
+      <p>Hücre paketinin doğrudan üzerine ara desteklerle monte edilen 4 katmanlı <b>Rev 3.23</b> kartı.</p>
+      <p>Altından çıkan <code>J201</code> (ölçüm), <code>J202</code> (aktif dengeleme) ve <code>J203</code> (3× NTC) demetleri hemen altındaki 8S1P hücre bloğuna bağlanır; üst güç çıkışları doğrudan kapaktaki (+) ve (−) terminallerine gider.</p>
+    `
+  },
+  box_cells: {
+    title: 'Katman 2 · 8S1P Kompakt Hücre Modülü',
+    badge: '8 × ANR26650M1-B',
+    html: `
+      <p>4×2 düzende sıkıştırılmış <b>8 adet A123 / Lithium Werks ANR26650M1-B</b> hücresi (26,4 V nominal, 2,5 Ah, 66 Wh, toplam hücre kütlesi ~608 g).</p>
+      <p>Alt ve üst yalıtkan tutucu çerçeveler, alüminyum yan sıkıştırma bantları, turuncu sabitleme kayışı, seri bakır baralar ve 3 adet Kapton bantlı NTC sensör içerir.</p>
+    `
+  },
+  box_case: {
+    title: 'Katman 1 · Alüminyum Muhafaza Kutusu',
+    badge: '186 × 134 × 88 mm',
+    html: `
+      <p>Koyu eloksallı alüminyum gövde ve lacivert sızdırmazlık kenar çerçevesi. Ön yüzde <b>Gebze Teknik Üniversitesi</b> logosu, yan yüzde <code>26,4 V · 2,5 Ah · 66 Wh · DO-311A</code> havacılık teknik etiketi bulunur.</p>
+    `
+  }
+});
+
+// Build Boxed Layer Toggles UI
+let boxGuidesUserOn = true;
+const BOX_LAYER_UI = [
+  { key: 'lid',    label: 'Katman 4 · Üst Kapak & Soğutucu', color: '#38bdf8', obj: boxLayerLid },
+  { key: 'bms',    label: 'Katman 3 · BMS Rev 3.23 Kartı',   color: '#c084fc', obj: boxLayerBMS },
+  { key: 'cells',  label: 'Katman 2 · 8S1P Hücre Paketi',    color: '#22c55e', obj: boxLayerCells },
+  { key: 'case',   label: 'Katman 1 · Alt Alüminyum Kutu',   color: '#64748b', obj: boxLayerCase },
+  { key: 'wires',  label: 'Kutu İçi Bağlantı Kabloları',     color: '#f59e0b', obj: boxWiresGroup },
+  { key: 'guides', label: 'Hizalama Çizgileri & Etiketler',  color: '#e2e8f0', obj: null },
+];
+const boxLayerListEl = document.getElementById('box-layer-list');
+BOX_LAYER_UI.forEach(item => {
+  const row = document.createElement('div');
+  row.className = 'layer-row on';
+  row.id = 'box-layer-row-' + item.key;
+  row.innerHTML = `
+    <div class="layer-left"><span class="dot" style="background:${item.color}"></span><span>${item.label}</span></div>
+    <div class="toggle-pill"></div>
+  `;
+  row.onclick = () => {
+    const nowOn = !row.classList.contains('on');
+    row.classList.toggle('on', nowOn);
+    if (item.key === 'guides') {
+      boxGuidesUserOn = nowOn;
+      boxLabelsEnabled = nowOn;
+      boxGuidesGroup.visible = nowOn && currentExplode > 0.05;
+    } else {
+      item.obj.visible = nowOn;
+    }
+  };
+  boxLayerListEl.appendChild(row);
+});
+
+function showAllBoxLayers() {
+  BOX_LAYER_UI.forEach(item => {
+    document.getElementById('box-layer-row-' + item.key).classList.add('on');
+    if (item.key === 'guides') {
+      boxGuidesUserOn = true;
+      boxLabelsEnabled = true;
+    } else {
+      item.obj.visible = true;
+    }
+  });
+  applyExplodeFactor(currentExplode);
+}
+
+function setSceneView(viewMode) {
+  activeSceneView = viewMode;
+  const isBench = (viewMode === 'bench');
+
+  benchRoot.visible = isBench;
+  boxedRoot.visible = !isBench;
+
+  document.getElementById('tab-bench').classList.toggle('active', viewMode === 'bench');
+  document.getElementById('tab-exploded').classList.toggle('active', viewMode === 'boxed-exploded');
+  document.getElementById('tab-closed').classList.toggle('active', viewMode === 'boxed-closed');
+
+  document.getElementById('bench-controls').style.display = isBench ? 'block' : 'none';
+  document.getElementById('boxed-controls').style.display = isBench ? 'none' : 'block';
+  document.getElementById('bench-cam-group').style.display = isBench ? 'flex' : 'none';
+  document.getElementById('boxed-cam-group').style.display = isBench ? 'none' : 'flex';
+  document.getElementById('sim-mode-group').style.display = isBench ? 'flex' : 'none';
+
+  if (isBench) {
+    flyCamera([-45, 225, 255], [-5, 16, -5]);
+    showInspector('overview');
+    document.getElementById('status-banner').innerText =
+      'Kutusuz (Açık Kablolama) · Sol tık: Döndür · Parçaya tıkla: Pin & Montaj Detayı';
+  } else {
+    const exp = (viewMode === 'boxed-exploded') ? 1.0 : 0.0;
+    animateExplodeTo(exp);
+    const cy = 65 + exp * 80;
+    flyCamera([215, 185 + exp * 70, 235], [0, cy, 0]);
+    showInspector('box_overview');
+    document.getElementById('status-banner').innerText =
+      viewMode === 'boxed-exploded'
+        ? 'Kutulu Aviyonik Paket (Patlatılmış Katmanlar) · Soldaki kaydırıcı ile aç/kapa'
+        : 'Kutulu Aviyonik Paket (Kapalı) · Katmanları ayırmak için "Patlatılmış Katmanlar" seçin';
+  }
+}
+
+applyExplodeFactor(1.0);
+
+// ============================================================================
 // 12. RENDER LOOP & RESIZE
 // ============================================================================
 window.addEventListener('resize', () => {
@@ -1885,8 +2590,14 @@ function animate() {
     if (camAnim.t >= 1) camAnim = null;
   }
 
+  // Smoothly interpolate explode factor in Boxed mode
+  if (activeSceneView !== 'bench' && Math.abs(currentExplode - targetExplode) > 0.002) {
+    const nextE = currentExplode + (targetExplode - currentExplode) * Math.min(1, dt * 7.5);
+    applyExplodeFactor(nextE);
+  }
+
   controls.update();
-  updateParticles(dt, elapsed);
+  if (activeSceneView === 'bench') updateParticles(dt, elapsed);
   updateLabels();
   renderer.render(scene, camera);
 }
