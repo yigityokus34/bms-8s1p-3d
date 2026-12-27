@@ -335,11 +335,13 @@
 <div id="canvas-wrap"></div>
 <div id="labels-layer"></div>
 
-<!-- Master View Switcher: Kutusuz vs Kutulu (Patlatılmış / Kapalı) -->
+<!-- Master View Switcher: Kutusuz vs Kutulu (Patlatılmış / Kapalı) + Yazılar Toggle -->
 <div id="mode-switcher">
   <button class="mode-tab active" id="tab-bench" onclick="setSceneView('bench')">🔌 Kutusuz (Açık Kablolama)</button>
   <button class="mode-tab" id="tab-exploded" onclick="setSceneView('boxed-exploded')">📦 Kutulu · Patlatılmış Katmanlar</button>
   <button class="mode-tab" id="tab-closed" onclick="setSceneView('boxed-closed')">🔋 Kutulu · Kapalı Paket</button>
+  <div style="width:1px;height:20px;background:rgba(148,163,184,0.28);margin:0 2px;"></div>
+  <button class="mode-tab" id="tab-labels" onclick="toggleAllLabels()" title="Devre üzerindeki 3B etiket yazılarını aç/kapa">🏷️ Yazılar: Kapalı</button>
 </div>
 <div id="status-banner">Sol tık: Döndür · Sağ tık: Kaydır · Tekerlek: Yakınlaş · Parçaya tıkla: Pin &amp; Detay</div>
 
@@ -1449,7 +1451,7 @@ function updateParticles(dt, elapsed) {
 // 8. 3D HTML CALLOUT LABELS
 // ============================================================================
 const labelsLayer = document.getElementById('labels-layer');
-let labelsEnabled = true;
+let labelsEnabled = false;
 const labelDefs = [
   { id: 'lbl-batp', pos: [pcbX(11), PCB_TOP + 9, pcbZ(94)], title: 'J1_BAT_P (BAT+)', sub: 'M5 · 2,5 mm² (<1A)', cls: 'accent-red', key: 'J1_BAT_P', layer: 'power' },
   { id: 'lbl-batn', pos: [pcbX(11), PCB_TOP + 9, pcbZ(72.5)], title: 'J1_BAT_N (BAT−)', sub: 'M5 · 10 mm² ← R_SH1', cls: 'accent-black', key: 'J1_BAT_N', layer: 'power' },
@@ -1888,10 +1890,29 @@ const LAYER_UI = [
   { key: 'labels',    label: '3B Etiketler',                      color: '#e2e8f0' },
 ];
 
+function setLabelsVisible(on) {
+  labelsEnabled = on;
+  if (typeof boxLabelsEnabled !== 'undefined') boxLabelsEnabled = on;
+  const topBtn = document.getElementById('tab-labels');
+  if (topBtn) {
+    topBtn.classList.toggle('active', on);
+    topBtn.innerText = on ? '🏷️ Yazılar: Açık' : '🏷️ Yazılar: Kapalı';
+  }
+  const benchRow = document.getElementById('layer-row-labels');
+  if (benchRow) benchRow.classList.toggle('on', on);
+  const boxRow = document.getElementById('box-layer-row-boxlabels');
+  if (boxRow) boxRow.classList.toggle('on', on);
+}
+
+function toggleAllLabels() {
+  setLabelsVisible(!labelsEnabled);
+}
+
 const layerListEl = document.getElementById('layer-list');
 LAYER_UI.forEach(item => {
   const row = document.createElement('div');
-  row.className = 'layer-row on';
+  const startOn = (item.key !== 'labels');
+  row.className = 'layer-row' + (startOn ? ' on' : '');
   row.id = 'layer-row-' + item.key;
   row.innerHTML = `
     <div class="layer-left"><span class="dot" style="background:${item.color}"></span><span>${item.label}</span></div>
@@ -1899,10 +1920,10 @@ LAYER_UI.forEach(item => {
   `;
   row.onclick = () => {
     const nowOn = !row.classList.contains('on');
-    row.classList.toggle('on', nowOn);
     if (item.key === 'labels') {
-      labelsEnabled = nowOn;
+      setLabelsVisible(nowOn);
     } else {
+      row.classList.toggle('on', nowOn);
       layerGroups[item.key].visible = nowOn;
     }
   };
@@ -1911,10 +1932,10 @@ LAYER_UI.forEach(item => {
 
 function showAllLayers() {
   LAYER_UI.forEach(item => {
+    if (item.key === 'labels') return;
     const row = document.getElementById('layer-row-' + item.key);
     row.classList.add('on');
-    if (item.key === 'labels') labelsEnabled = true;
-    else layerGroups[item.key].visible = true;
+    layerGroups[item.key].visible = true;
   });
   applyStep(0);
 }
@@ -2354,7 +2375,7 @@ function rebuildBoxWires() {
 // --- EXPLODE STATE & ANIMATION ---
 let currentExplode = 1.0;
 let targetExplode = 1.0;
-let boxLabelsEnabled = true;
+let boxLabelsEnabled = false;
 
 function applyExplodeFactor(e) {
   currentExplode = e;
@@ -2485,17 +2506,19 @@ Object.assign(INFO_DB, {
 // Build Boxed Layer Toggles UI
 let boxGuidesUserOn = true;
 const BOX_LAYER_UI = [
-  { key: 'lid',    label: 'Katman 4 · Üst Kapak & Soğutucu', color: '#38bdf8', obj: boxLayerLid },
-  { key: 'bms',    label: 'Katman 3 · BMS Rev 3.23 Kartı',   color: '#c084fc', obj: boxLayerBMS },
-  { key: 'cells',  label: 'Katman 2 · 8S1P Hücre Paketi',    color: '#22c55e', obj: boxLayerCells },
-  { key: 'case',   label: 'Katman 1 · Alt Alüminyum Kutu',   color: '#64748b', obj: boxLayerCase },
-  { key: 'wires',  label: 'Kutu İçi Bağlantı Kabloları',     color: '#f59e0b', obj: boxWiresGroup },
-  { key: 'guides', label: 'Hizalama Çizgileri & Etiketler',  color: '#e2e8f0', obj: null },
+  { key: 'lid',       label: 'Katman 4 · Üst Kapak & Soğutucu', color: '#38bdf8', obj: boxLayerLid },
+  { key: 'bms',       label: 'Katman 3 · BMS Rev 3.23 Kartı',   color: '#c084fc', obj: boxLayerBMS },
+  { key: 'cells',     label: 'Katman 2 · 8S1P Hücre Paketi',    color: '#22c55e', obj: boxLayerCells },
+  { key: 'case',      label: 'Katman 1 · Alt Alüminyum Kutu',   color: '#64748b', obj: boxLayerCase },
+  { key: 'wires',     label: 'Kutu İçi Bağlantı Kabloları',     color: '#f59e0b', obj: boxWiresGroup },
+  { key: 'guides',    label: 'Hizalama Çizgileri',              color: '#94a3b8', obj: null },
+  { key: 'boxlabels', label: '3B Etiket Yazıları',              color: '#e2e8f0', obj: null },
 ];
 const boxLayerListEl = document.getElementById('box-layer-list');
 BOX_LAYER_UI.forEach(item => {
   const row = document.createElement('div');
-  row.className = 'layer-row on';
+  const startOn = (item.key !== 'boxlabels');
+  row.className = 'layer-row' + (startOn ? ' on' : '');
   row.id = 'box-layer-row-' + item.key;
   row.innerHTML = `
     <div class="layer-left"><span class="dot" style="background:${item.color}"></span><span>${item.label}</span></div>
@@ -2503,12 +2526,14 @@ BOX_LAYER_UI.forEach(item => {
   `;
   row.onclick = () => {
     const nowOn = !row.classList.contains('on');
-    row.classList.toggle('on', nowOn);
-    if (item.key === 'guides') {
+    if (item.key === 'boxlabels') {
+      setLabelsVisible(nowOn);
+    } else if (item.key === 'guides') {
+      row.classList.toggle('on', nowOn);
       boxGuidesUserOn = nowOn;
-      boxLabelsEnabled = nowOn;
       boxGuidesGroup.visible = nowOn && currentExplode > 0.05;
     } else {
+      row.classList.toggle('on', nowOn);
       item.obj.visible = nowOn;
     }
   };
@@ -2517,10 +2542,10 @@ BOX_LAYER_UI.forEach(item => {
 
 function showAllBoxLayers() {
   BOX_LAYER_UI.forEach(item => {
+    if (item.key === 'boxlabels') return;
     document.getElementById('box-layer-row-' + item.key).classList.add('on');
     if (item.key === 'guides') {
       boxGuidesUserOn = true;
-      boxLabelsEnabled = true;
     } else {
       item.obj.visible = true;
     }
