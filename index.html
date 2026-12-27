@@ -704,42 +704,43 @@ buildM5Lug(11.0, 94.0, Math.PI, 'J1_BAT_P', 0xdc2626);      // Exits left (-X)
 buildM5Lug(11.0, 72.5, Math.PI, 'J1_BAT_N', 0x1f2937);      // Exits left (-X)
 buildM5Lug(117.0, 100.5, Math.PI / 2, 'J2_PACK_N', 0x1d4ed8); // Exits back (-Z)
 
-// 12x IRFB4110 Power MOSFETs (6 DSG + 6 CHG, pins dead-center on exact Gerber holes Y=92.0 & Y=75.4!)
+// 12x IRFB4110 Power MOSFETs (6 DSG + 6 CHG — exact upright vertical TO-220: 10.16 x 19.44 x 4.83 mm!)
+// Standing dead-center on exact Gerber drill holes Y=92.0 & Y=75.4, leaving the DD copper busbar 100% clear!
 const mosfetMeshes = { dsg: [], chg: [] };
 const dsgMosMat = MAT.icBlack.clone();
-function buildHorizontalTO220(ax, ay, tabPointsSouth, groupArr, bodyMat) {
+function buildUprightTO220(parentGroup, x, baseY, z, tabFacesSouth, groupArr, bodyMat) {
   const g = new THREE.Group();
-  g.position.set(pcbX(ax), PCB_TOP, pcbZ(ay));
-  const dir = tabPointsSouth ? 1 : -1;
-  // 3 vertical leads entering straight into exact Gerber drill holes at z = 0
+  g.position.set(x, baseY, z);
+  const dir = tabFacesSouth ? 1 : -1; // +1 = tab on +Z (south), -1 = tab on -Z (north)
+  // 3 vertical metallic leads dropping straight into exact Gerber holes
   for (let i = -1; i <= 1; i++) {
-    const legV = new THREE.Mesh(new THREE.BoxGeometry(0.75, 4.0, 0.55), MAT.steel);
-    legV.position.set(i * 2.54, 2.0, 0);
-    const legH = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.55, 2.4), MAT.steel);
-    legH.position.set(i * 2.54, 3.7, dir * 1.1);
-    g.add(legV, legH);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.8, 4.4, 0.55), MAT.steel);
+    leg.position.set(i * 2.54, 2.2, 0);
+    g.add(leg);
   }
-  // Horizontal black TO-220 body + inward silver metal tab with mounting hole
-  const body = new THREE.Mesh(new THREE.BoxGeometry(10.0, 4.4, 8.2), bodyMat || MAT.icBlack);
-  body.position.set(0, 4.1, dir * 4.4);
+  // Vertical black molded epoxy TO-220 body (10.16 x 9.0 x 4.4 mm)
+  const body = new THREE.Mesh(new THREE.BoxGeometry(10.1, 9.0, 4.4), bodyMat || MAT.icBlack);
+  body.position.set(0, 8.8, -dir * 0.4);
   body.castShadow = true;
   g.add(body);
-  const tab = new THREE.Mesh(new THREE.BoxGeometry(10.0, 1.3, 4.8), MAT.steel);
-  tab.position.set(0, 2.45, dir * 9.8);
+  // Vertical silver metal heatsink tab (10.1 x 6.4 x 1.3 mm) + Ø3.2 mm mounting screw hole
+  const tab = new THREE.Mesh(new THREE.BoxGeometry(10.1, 6.4, 1.3), MAT.steel);
+  tab.position.set(0, 16.3, dir * 1.15);
   tab.castShadow = true;
   g.add(tab);
-  const hole = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 1.4, 14), MAT.darkPlastic);
-  hole.position.set(0, 2.5, dir * 10.1);
+  const hole = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 1.45, 16), MAT.darkPlastic);
+  hole.rotation.x = Math.PI / 2;
+  hole.position.set(0, 16.7, dir * 1.15);
   g.add(hole);
 
-  pcbGroup.add(g);
+  parentGroup.add(g);
   registerClickable(body, 'mosfets');
   registerClickable(tab, 'mosfets');
   if (groupArr) groupArr.push(body);
 }
-// Exact Gerber coordinates: Q211..Q216 pins at Y=92.0, Q201..Q206 pins at Y=75.4
-[43.46, 54.96, 66.46, 77.96, 89.46, 100.96].forEach(x => buildHorizontalTO220(x, 92.0, true, mosfetMeshes.dsg, dsgMosMat));
-[48.54, 60.04, 71.54, 83.04, 94.54, 106.04].forEach(x => buildHorizontalTO220(x, 75.4, false, mosfetMeshes.chg, MAT.icBlack));
+// Exact Gerber coordinates: Q211..Q216 at Y=92.0 (tabs facing south toward DD), Q201..Q206 at Y=75.4 (tabs facing north toward DD)
+[43.46, 54.96, 66.46, 77.96, 89.46, 100.96].forEach(x => buildUprightTO220(pcbGroup, pcbX(x), PCB_TOP, pcbZ(92.0), true,  mosfetMeshes.dsg, dsgMosMat));
+[48.54, 60.04, 71.54, 83.04, 94.54, 106.04].forEach(x => buildUprightTO220(pcbGroup, pcbX(x), PCB_TOP, pcbZ(75.4), false, mosfetMeshes.chg, MAT.icBlack));
 
 // Q4 Precharge MOSFET (IRL540N): stands upright squarely on its 3 exact Gerber holes at (32.2, 85.2)
 (function buildUprightQ4() {
@@ -2597,7 +2598,7 @@ renderer.domElement.addEventListener('pointerup', e => {
 // ============================================================================
 // 11B. BOXED / EXPLODED 4-LAYER AVIONICS BATTERY MODULE (TB17 / GTU CONCEPT)
 // ============================================================================
-const BOX_W = 186, BOX_D = 134, CASE_H = 88, WALL = 5;
+const BOX_W = 186, BOX_D = 134, CASE_H = 96, WALL = 5;
 const MAT_BOX = {
   aluDark: new THREE.MeshStandardMaterial({ color: 0x3b4252, metalness: 0.72, roughness: 0.34 }),
   aluLid:  new THREE.MeshStandardMaterial({ color: 0x2e3440, metalness: 0.78, roughness: 0.28 }),
@@ -2927,18 +2928,9 @@ const boxTapCoords = [];
   ddTop.position.set(bX(74.5), 1.35, bZ(83.85));
   boxLayerBMS.add(ddTop);
 
-  // 12 horizontal low-profile IRFB4110 MOSFETs aligned squarely to Gerber holes + upright Q4 + R25 + R_SH2
-  for (let i = 0; i < 6; i++) {
-    const m1 = new THREE.Mesh(new THREE.BoxGeometry(10, 4.4, 8.2), MAT.icBlack);
-    m1.position.set(bX(43.46 + i * 11.5), 4.9, bZ(92.0) + 4.4); m1.castShadow = true;
-    const t1 = new THREE.Mesh(new THREE.BoxGeometry(10, 1.3, 4.8), MAT.steel);
-    t1.position.set(bX(43.46 + i * 11.5), 3.25, bZ(92.0) + 9.8);
-    const m2 = new THREE.Mesh(new THREE.BoxGeometry(10, 4.4, 8.2), MAT.icBlack);
-    m2.position.set(bX(48.54 + i * 11.5), 4.9, bZ(75.4) - 4.4); m2.castShadow = true;
-    const t2 = new THREE.Mesh(new THREE.BoxGeometry(10, 1.3, 4.8), MAT.steel);
-    t2.position.set(bX(48.54 + i * 11.5), 3.25, bZ(75.4) - 9.8);
-    boxLayerBMS.add(m1, t1, m2, t2);
-  }
+  // 12 upright vertical IRFB4110 MOSFETs matching Altium 3D & Gerber holes (Y=92.0 & Y=75.4)
+  [43.46, 54.96, 66.46, 77.96, 89.46, 100.96].forEach(x => buildUprightTO220(boxLayerBMS, bX(x), 0.8, bZ(92.0), true,  null, MAT.icBlack));
+  [48.54, 60.04, 71.54, 83.04, 94.54, 106.04].forEach(x => buildUprightTO220(boxLayerBMS, bX(x), 0.8, bZ(75.4), false, null, MAT.icBlack));
   // Upright Q4 + R25 + R_SH2 + C_DAMP + L_EMI on exact PickPlace coordinates
   const bQ4 = new THREE.Mesh(new THREE.BoxGeometry(4.5, 13, 10), MAT.icBlack);
   bQ4.position.set(bX(32.2), 7.5, bZ(85.2)); bQ4.castShadow = true;
@@ -3250,11 +3242,11 @@ let boxLabelsEnabled = false;
 
 function applyExplodeFactor(e) {
   currentExplode = e;
-  // Base closed positions -> exploded positions
+  // Base closed positions -> exploded positions (clearance for upright 19.4 mm TO-220 MOSFETs)
   boxLayerCase.position.y  = 0;
   boxLayerCells.position.y = 8 + e * 96;
-  boxLayerBMS.position.y   = 78 + e * 124;
-  boxLayerLid.position.y   = 90 + e * 172;
+  boxLayerBMS.position.y   = 76 + e * 124;
+  boxLayerLid.position.y   = 96 + e * 172;
 
   const topGuideY = boxLayerLid.position.y + 12;
   guideLines.forEach((line, idx) => {
