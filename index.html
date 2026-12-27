@@ -1093,7 +1093,7 @@ layerGroups.can.add(canBox);
 registerClickable(canBox, 'J501');
 
 // ============================================================================
-// 6. WIRE BUILDER (SMOOTH 3D TUBES + ANIMATED ENERGY PARTICLES)
+// 6. CAD-GRADE HARNESS BUILDER (ORTHOGONAL FILLETS, TWISTED PAIRS & CLAMPS)
 // ============================================================================
 const allWireMeshes = [];
 const flowPaths = {
@@ -1104,17 +1104,52 @@ const flowPaths = {
   scTrip: [],       // R_SH1 -> J4 -> U1 -> DSG MOSFETs
 };
 
-function createWire(points, radius, colorHex, targetGroup, infoKey, emissiveHex = 0x000000) {
-  const vecs = points.map(p => (p instanceof THREE.Vector3 ? p : new THREE.Vector3(p[0], p[1], p[2])));
-  const curve = new THREE.CatmullRomCurve3(vecs, false, 'catmullrom', 0.22);
-  const segs = Math.max(28, points.length * 14);
-  const geo = new THREE.TubeGeometry(curve, segs, radius, 10, false);
+// Removes duplicate consecutive points and builds exact straight runs + smooth circular fillet corners
+function buildFilletPath(points, cornerR = 5.0) {
+  const raw = points.map(p => (p instanceof THREE.Vector3 ? p.clone() : new THREE.Vector3(p[0], p[1], p[2])));
+  const pts = [raw[0]];
+  for (let i = 1; i < raw.length; i++) {
+    if (raw[i].distanceTo(pts[pts.length - 1]) > 0.25) pts.push(raw[i]);
+  }
+  const path = new THREE.CurvePath();
+  if (pts.length < 2) return path;
+  if (pts.length === 2) {
+    path.add(new THREE.LineCurve3(pts[0], pts[1]));
+    return path;
+  }
+  let curr = pts[0].clone();
+  for (let i = 1; i < pts.length - 1; i++) {
+    const prev = pts[i - 1], corner = pts[i], next = pts[i + 1];
+    const vIn = new THREE.Vector3().subVectors(prev, corner);
+    const vOut = new THREE.Vector3().subVectors(next, corner);
+    const lenIn = vIn.length(), lenOut = vOut.length();
+    const r = Math.min(cornerR, lenIn * 0.42, lenOut * 0.42);
+    if (r < 0.3) {
+      if (curr.distanceTo(corner) > 0.1) path.add(new THREE.LineCurve3(curr, corner));
+      curr = corner.clone();
+      continue;
+    }
+    const pStart = corner.clone().addScaledVector(vIn.normalize(), r);
+    const pEnd = corner.clone().addScaledVector(vOut.normalize(), r);
+    if (curr.distanceTo(pStart) > 0.1) path.add(new THREE.LineCurve3(curr, pStart));
+    path.add(new THREE.QuadraticBezierCurve3(pStart, corner.clone(), pEnd));
+    curr = pEnd;
+  }
+  const last = pts[pts.length - 1];
+  if (curr.distanceTo(last) > 0.1) path.add(new THREE.LineCurve3(curr, last));
+  return path;
+}
+
+function createWire(points, radius, colorHex, targetGroup, infoKey, cornerR = 6.0, tubularSegs = 64) {
+  const curve = buildFilletPath(points, cornerR);
+  const segs = Math.max(tubularSegs, points.length * 14);
+  const geo = new THREE.TubeGeometry(curve, segs, radius, 12, false);
   const mat = new THREE.MeshStandardMaterial({
     color: colorHex,
-    roughness: 0.42,
-    metalness: 0.12,
-    emissive: emissiveHex,
-    emissiveIntensity: 0.12,
+    roughness: 0.38,
+    metalness: 0.14,
+    emissive: 0x000000,
+    emissiveIntensity: 0.10,
     transparent: true,
     opacity: 1.0
   });
@@ -1126,75 +1161,144 @@ function createWire(points, radius, colorHex, targetGroup, infoKey, emissiveHex 
   return curve;
 }
 
+// Genuine helical twisted pair (two intertwined insulated wires around a neat fillet centerline)
+function createTwistedPair(centerPoints, wireRadius, twistRadius, turns, colA, colB, targetGroup, infoKey, cornerR = 4.5) {
+  const centerCurve = buildFilletPath(centerPoints, cornerR);
+  const steps = Math.max(96, Math.round(turns * 14));
+  const frames = centerCurve.computeFrenetFrames(steps, false);
+  const ptsA = [], ptsB = [];
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps;
+    const p = centerCurve.getPointAt(u);
+    const N = frames.normals[i], B = frames.binormals[i];
+    // Taper twist slightly at very ends so wires seat cleanly into pins/terminals
+    const env = Math.min(1, u * 12, (1 - u) * 12);
+    const ang = u * turns * Math.PI * 2;
+    const ox = Math.cos(ang) * twistRadius * env;
+    const oy = Math.sin(ang) * twistRadius * env;
+    const off = new THREE.Vector3().addScaledVector(N, ox).addScaledVector(B, oy);
+    ptsA.push(p.clone().add(off));
+    ptsB.push(p.clone().sub(off));
+  }
+  const curveA = new THREE.CatmullRomCurve3(ptsA);
+  const curveB = new THREE.CatmullRomCurve3(ptsB);
+  [ [curveA, colA], [curveB, colB] ].forEach(([cv, col]) => {
+    const geo = new THREE.TubeGeometry(cv, steps, wireRadius, 8, false);
+    const mat = new THREE.MeshStandardMaterial({
+      color: col, roughness: 0.40, metalness: 0.10, transparent: true, opacity: 1.0
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    targetGroup.add(m);
+    if (infoKey) registerClickable(m, infoKey);
+    allWireMeshes.push({ mesh: m, group: targetGroup, baseOpacity: 1.0, baseColor: col });
+  });
+  return centerCurve;
+}
+
+// Bench cable P-clamp for holding heavy 10 mm² power cables neatly along the workbench
+function addCableClamp(x, y, z, alongX, targetGroup) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  if (!alongX) g.rotation.y = Math.PI / 2;
+  const strap = new THREE.Mesh(new THREE.BoxGeometry(5.5, 6.8, 8.2), MAT.darkPlastic);
+  strap.position.y = 0.2;
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(5.5, 1.4, 15.0), MAT.darkPlastic);
+  foot.position.y = -3.0;
+  const bolt = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 2.2, 6), MAT.steel);
+  bolt.position.set(0, -2.0, 5.4);
+  g.add(strap, foot, bolt);
+  targetGroup.add(g);
+}
+
+// Ribbon harness comb / cable-tie sleeve holding parallel sense/balance wires together
+function addRibbonTie(x, y, z, widthZ, targetGroup) {
+  const tie = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, widthZ), MAT.darkPlastic);
+  tie.position.set(x, y, z);
+  targetGroup.add(tie);
+}
+
 // ----------------------------------------------------------------------------
 // 6A. MAIN POWER CABLES (10 mm² / 8 AWG — Ortak Artı / Anahtarlı Eksi)
 // ----------------------------------------------------------------------------
-// 1) Battery (+) [B8] -> Front/Left cable tray -> F_MAIN (125A MIDI Fuse input)
-// Keeps high-current battery cable 100% away from the right-side CAN isolation zone!
+// 1) Battery (+) [B8] -> Perimeter Floor Tray (away from CAN!) -> F_MAIN (125A MIDI Fuse)
 const c_b8_fuse = createWire([
   [tapPoints[8].barCenter.x, CELL_CY, tapPoints[8].barCenter.z],
-  [tapPoints[8].barCenter.x + 12, CELL_CY, CELL_Z_REAR - 8],
-  [tapPoints[8].barCenter.x + 16, 6.5, CELL_Z_FRONT + 12],
-  [0, 6.5, CELL_Z_FRONT + 22],
-  [-136, 6.5, CELL_Z_FRONT + 20],
-  [-154, 6.5, 45],
-  [-154, 8.0, -50],
+  [tapPoints[8].barCenter.x, CELL_CY, 38],
+  [114, CELL_CY, 38],
+  [114, 4.2, 38],
+  [114, 4.2, 127],
+  [-152, 4.2, 127],
+  [-152, 4.2, -88],
   [fusePos.x, 12.5, fusePos.z + 16]
-], 2.9, 0xdc2626, layerGroups.power, 'F_MAIN');
+], 2.85, 0xdc2626, layerGroups.power, 'F_MAIN', 9.0, 96);
+
+// Bench P-clamps on Red B8 -> F_MAIN tray
+addCableClamp(55, 4.2, 127, true, layerGroups.power);
+addCableClamp(-40, 4.2, 127, true, layerGroups.power);
+addCableClamp(-125, 4.2, 127, true, layerGroups.power);
+addCableClamp(-152, 4.2, 65, false, layerGroups.power);
+addCableClamp(-152, 4.2, -15, false, layerGroups.power);
 
 // 2) F_MAIN output -> Yük / Şarj (+) [10 mm² — Ana Yük/Şarj +, KESİLMEZ]
 const c_fuse_loadp = createWire([
   [fusePos.x, 12.5, fusePos.z - 16],
-  [fusePos.x, 12.5, -148],
-  [-95, 13.0, -162],
-  [loadPos.x - 22, 24.0, loadPos.z],
-  [loadPos.x - 22, 32.0, loadPos.z]
-], 2.9, 0xef4444, layerGroups.power, 'LOAD');
+  [fusePos.x, 12.5, -138],
+  [fusePos.x, 4.2, -148],
+  [fusePos.x, 4.2, -162],
+  [loadPos.x - 58, 4.2, -162],
+  [loadPos.x - 22, 32.0, -162]
+], 2.85, 0xef4444, layerGroups.power, 'LOAD', 9.0, 72);
+addCableClamp(-102, 4.2, -162, true, layerGroups.power);
 
-// 3) F_MAIN output -> BMS J1_BAT_P (BAT+) [1.5–2.5 mm² ince besleme/referans kablosu, < 1 A]
+// 3) F_MAIN output -> BMS J1_BAT_P (BAT+) [1.5–2.5 mm² ince kırmızı besleme dalı, < 1 A]
 createWire([
   [fusePos.x, 12.5, fusePos.z - 16],
-  [fusePos.x + 12, 13.5, -124],
-  [-102, 15.0, -96],
+  [fusePos.x + 12, 12.5, fusePos.z - 16],
+  [fusePos.x + 12, 14.8, pcbZ(94.0)],
   [pcbX(11.0) - 12, PCB_TOP + 2.0, pcbZ(94.0)],
   [pcbX(11.0), PCB_TOP + 2.0, pcbZ(94.0)]
-], 1.45, 0xf87171, layerGroups.power, 'J1_BAT_P');
+], 1.35, 0xf87171, layerGroups.power, 'J1_BAT_P', 6.0, 48);
 
 // 4) Battery (-) [B0] -> R_SH1 (0.1 mΩ Harici Şönt Batarya tarafı) [10 mm² / 8 AWG]
 const c_b0_shunt = createWire([
   [tapPoints[0].barCenter.x, CELL_CY, tapPoints[0].barCenter.z],
-  [tapPoints[0].barCenter.x - 16, 12.0, 22],
-  [shuntPos.x, 10.0, 4],
+  [tapPoints[0].barCenter.x, CELL_CY, 34],
+  [shuntPos.x, CELL_CY, 34],
+  [shuntPos.x, 4.2, 22],
+  [shuntPos.x, 4.2, -24],
   [shuntPos.x, 12.0, shuntPos.z + 14]
-], 2.9, 0x1e293b, layerGroups.power, 'R_SH1');
+], 2.85, 0x1e293b, layerGroups.power, 'R_SH1', 8.0, 64);
+addCableClamp(shuntPos.x, 4.2, 0, false, layerGroups.power);
 
 // 5) R_SH1 (BMS tarafı) -> BMS J1_BAT_N (BAT-) [10 mm² / 8 AWG]
 const c_shunt_batn = createWire([
   [shuntPos.x, 12.0, shuntPos.z - 14],
-  [shuntPos.x, 14.0, -76],
-  [-96, 15.0, -72.5],
+  [shuntPos.x, 14.8, pcbZ(72.5)],
   [pcbX(11.0) - 12, PCB_TOP + 2.0, pcbZ(72.5)],
   [pcbX(11.0), PCB_TOP + 2.0, pcbZ(72.5)]
-], 2.9, 0x334155, layerGroups.power, 'J1_BAT_N');
+], 2.85, 0x334155, layerGroups.power, 'J1_BAT_N', 7.0, 48);
 
 // 6) BMS J2_PACK_N (PACK-) -> Yük / Şarj (-) [10 mm² / 8 AWG — Anahtarlı Eksi]
 const c_packn_loadm = createWire([
   [pcbX(117.0), PCB_TOP + 2.0, pcbZ(100.5)],
-  [pcbX(117.0), PCB_TOP + 3.0, pcbZ(100.5) - 16],
-  [pcbX(117.0), 15.0, -142],
-  [loadPos.x + 22, 22.0, -152],
+  [pcbX(117.0), PCB_TOP + 2.0, -124],
+  [pcbX(117.0), 4.2, -134],
+  [pcbX(117.0), 4.2, -148],
+  [loadPos.x + 22, 4.2, -148],
   [loadPos.x + 22, 32.0, loadPos.z]
-], 2.9, 0x1d4ed8, layerGroups.power, 'J2_PACK_N');
+], 2.85, 0x1d4ed8, layerGroups.power, 'J2_PACK_N', 8.0, 64);
+addCableClamp(pcbX(117.0), 4.2, -140, false, layerGroups.power);
 
 // Virtual internal PCB power path curve (for discharge/charge current particles across R_SH2 & 12 MOSFETs)
-const c_pcb_internal = new THREE.CatmullRomCurve3([
-  new THREE.Vector3(pcbX(117.0), PCB_TOP + 4.0, pcbZ(100.5)),
-  new THREE.Vector3(pcbX(106.0), PCB_TOP + 8.0, pcbZ(75.4)),
-  new THREE.Vector3(pcbX(75.0), PCB_TOP + 10.0, pcbZ(84.0)),
-  new THREE.Vector3(pcbX(44.0), PCB_TOP + 8.0, pcbZ(92.0)),
-  new THREE.Vector3(pcbX(33.5), PCB_TOP + 4.0, pcbZ(74.8)),
-  new THREE.Vector3(pcbX(11.0), PCB_TOP + 4.0, pcbZ(72.5))
-]);
+const c_pcb_internal = buildFilletPath([
+  [pcbX(117.0), PCB_TOP + 4.0, pcbZ(100.5)],
+  [pcbX(106.0), PCB_TOP + 8.0, pcbZ(75.4)],
+  [pcbX(75.0), PCB_TOP + 9.0, pcbZ(84.0)],
+  [pcbX(44.0), PCB_TOP + 8.0, pcbZ(92.0)],
+  [pcbX(33.5), PCB_TOP + 4.0, pcbZ(74.8)],
+  [pcbX(11.0), PCB_TOP + 4.0, pcbZ(72.5)]
+], 5.0);
 
 // Discharge flow order: B8+ -> F_MAIN -> Load+ -> (through Load) -> Load- -> PACK- -> PCB MOSFETs -> BAT- -> R_SH1 -> B0-
 flowPaths.dsgPower = [
@@ -1210,139 +1314,162 @@ flowPaths.chgPower = flowPaths.dsgPower.slice().reverse().map(s => ({ curve: s.c
 // ----------------------------------------------------------------------------
 // 6B. EXTERNAL SHUNT KELVIN TWISTED PAIR (R_SH1 -> J4: Pin 2 K2N, Pin 1 K2P)
 // ----------------------------------------------------------------------------
-// K2N (Pin 2, Left on J4 = X=8.9, Y=59.6) -> R_SH1 Battery(-) side
-const c_k2n = createWire([
+// Short individual tap leads off the two shunt Kelvin screws merging into a tight helical twisted pair to J4
+createWire([
   [shuntPos.x + 7.2, 15.2, shuntPos.z + 8.5],
-  [shuntPos.x + 18, 22.0, shuntPos.z + 5.0],
-  [-92, 23.0, -54.0],
-  [pcbX(8.9), PCB_TOP + 11.0, pcbZ(59.6)],
-  [pcbX(8.9), PCB_TOP + 6.5, pcbZ(59.6)]
-], 0.85, 0xfacc15, layerGroups.kelvin, 'J4');
+  [shuntPos.x + 15.0, 19.0, shuntPos.z + 4.0],
+  [shuntPos.x + 18.0, 20.5, shuntPos.z]
+], 0.55, 0xfacc15, layerGroups.kelvin, 'J4', 2.5, 18);
 
-// K2P (Pin 1, Right on J4 = X=11.5, Y=59.6) -> R_SH1 BMS(J1_BAT_N) side
-const c_k2p = createWire([
+createWire([
   [shuntPos.x + 7.2, 15.2, shuntPos.z - 8.5],
-  [shuntPos.x + 18, 22.8, shuntPos.z - 5.0],
-  [-92, 23.8, -56.2],
-  [pcbX(11.5), PCB_TOP + 11.0, pcbZ(59.6)],
-  [pcbX(11.5), PCB_TOP + 6.5, pcbZ(59.6)]
-], 0.85, 0xf97316, layerGroups.kelvin, 'J4');
+  [shuntPos.x + 15.0, 19.0, shuntPos.z - 4.0],
+  [shuntPos.x + 18.0, 20.5, shuntPos.z]
+], 0.55, 0xf97316, layerGroups.kelvin, 'J4', 2.5, 18);
 
-const c_u1_to_mos = new THREE.CatmullRomCurve3([
-  new THREE.Vector3(pcbX(10.2), PCB_TOP + 6, pcbZ(59.6)),
-  new THREE.Vector3(pcbX(9.5), PCB_TOP + 6, pcbZ(53.0)),
-  new THREE.Vector3(pcbX(38.0), PCB_TOP + 8, pcbZ(59.0)),
-  new THREE.Vector3(pcbX(72.0), PCB_TOP + 12, pcbZ(92.0)),
-]);
+const c_kelvin_twisted = createTwistedPair([
+  [shuntPos.x + 18.0, 20.5, shuntPos.z],
+  [-92.0, 20.5, shuntPos.z],
+  [-92.0, 20.5, pcbZ(59.6)],
+  [pcbX(10.2), PCB_TOP + 10.5, pcbZ(59.6)],
+  [pcbX(10.2), PCB_TOP + 6.8, pcbZ(59.6)]
+], 0.52, 0.58, 12, 0xf97316, 0xfacc15, layerGroups.kelvin, 'J4', 4.5);
+
+const c_u1_to_mos = buildFilletPath([
+  [pcbX(10.2), PCB_TOP + 6, pcbZ(59.6)],
+  [pcbX(9.5), PCB_TOP + 6, pcbZ(53.0)],
+  [pcbX(38.0), PCB_TOP + 8, pcbZ(59.0)],
+  [pcbX(72.0), PCB_TOP + 12, pcbZ(92.0)],
+], 4.0);
 flowPaths.scTrip = [
-  { curve: c_k2p, rev: false },
-  { curve: c_k2n, rev: false },
+  { curve: c_kelvin_twisted, rev: false },
   { curve: c_u1_to_mos, rev: false },
 ];
 
 // ----------------------------------------------------------------------------
-// 6C. AFE CELL VOLTAGE SENSE HARNESS (J201 — 9-Pin JST-XH, Pin 1 = NC!)
+// 6C. AFE CELL VOLTAGE SENSE RIBBON (J201 — Upper Plane Y = 23.0 mm, Z = 26..36)
 // ----------------------------------------------------------------------------
 // J201 pads: Pin 1 (NC) at X=88.5, Pin 2 (CELL_1) at X=91.0 .. Pin 9 (CELL_8) at X=108.5, Y=5.5
 const senseColors = [0xef4444, 0x38bdf8, 0x0ea5e9, 0x3b82f6, 0x2563eb, 0x60a5fa, 0x0284c7, 0x0369a1, 0x1d4ed8];
-// Pin 1 NC visual indicator (short capped stub in red/grey)
-const ncStub = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 4.5, 10), MAT.redPlastic);
-ncStub.position.set(pcbX(88.5), PCB_TOP + 14.2, pcbZ(5.5));
+// Pin 1 NC visual indicator (short red insulated blanking cap)
+const ncStub = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 4.2, 10), MAT.redPlastic);
+ncStub.position.set(pcbX(88.5), PCB_TOP + 14.0, pcbZ(5.5));
 layerGroups.sense.add(ncStub);
 registerClickable(ncStub, 'J201');
 
+const SENSE_TRUNK_Y = 23.2;
 for (let p = 2; p <= 9; p++) {
-  const tapIdx = p - 1; // Pin 2 -> B1 (CELL_1), ..., Pin 9 -> B8 (CELL_8)
+  const tapIdx = p - 1; // Pin 2 -> B1 .. Pin 9 -> B8
   const px = pcbX(88.5 + (p - 1) * 2.50);
   const pz = pcbZ(5.5);
   const target = tapPoints[tapIdx].pos;
-  const laneZ = 14 + (p - 2) * 1.6;
-  const laneY = 24.5 + (p % 2) * 1.2;
+  // Cleanly ordered Z lanes (no crossings!): Pin 2 (leftmost B1) takes closest lane or outermost systematically
+  const laneZ = 27.0 + (p - 2) * 1.35;
+  const tx = target.x + 1.0;
 
   const pts = [
     [px, PCB_TOP + 11.5, pz],
-    [px, PCB_TOP + 16.5, pz + 4],
-    [px, laneY, laneZ],
-    [target.x + 2.0, laneY, laneZ + 6],
+    [px, SENSE_TRUNK_Y, pz],
+    [px, SENSE_TRUNK_Y, laneZ],
+    [tx, SENSE_TRUNK_Y, laneZ],
   ];
   if (tapPoints[tapIdx].side === 'front') {
-    // Route neatly over top gap between cells to front busbar
-    pts.push([target.x + 2.0, CELL_CY + 16.5, CELL_Z_REAR + 6]);
-    pts.push([target.x + 2.0, CELL_CY + 16.5, CELL_Z_FRONT - 4]);
-    pts.push([target.x + 1.4, target.y, target.z]);
+    // Route neatly in the valley groove straight between the two adjacent cylindrical cells!
+    pts.push([tx, SENSE_TRUNK_Y, CELL_Z_REAR + 1.0]);
+    pts.push([tx, CELL_CY + 14.4, CELL_Z_REAR + 6.0]);
+    pts.push([tx, CELL_CY + 14.4, CELL_Z_FRONT + 2.4]);
+    pts.push([tx, target.y, target.z]);
   } else {
-    pts.push([target.x + 1.4, target.y + 4, target.z - 5]);
-    pts.push([target.x + 1.4, target.y, target.z]);
+    pts.push([tx, SENSE_TRUNK_Y, target.z]);
+    pts.push([tx, target.y, target.z]);
   }
-  createWire(pts, 0.62, senseColors[tapIdx], layerGroups.sense, 'J201');
+  createWire(pts, 0.56, senseColors[tapIdx], layerGroups.sense, 'J201', 2.8, 56);
 }
+// Ribbon cable ties holding the blue AFE sense trunk neatly in place
+addRibbonTie(-50, SENSE_TRUNK_Y, 31.8, 12.2, layerGroups.sense);
+addRibbonTie(5,   SENSE_TRUNK_Y, 31.8, 12.2, layerGroups.sense);
+addRibbonTie(55,  SENSE_TRUNK_Y, 31.8, 12.2, layerGroups.sense);
 
 // ----------------------------------------------------------------------------
-// 6D. ACTIVE BALANCING SHARE BUS HARNESS (J202 — 9-Pin JST-XH, B0..B8)
+// 6D. ACTIVE BALANCING SHARE BUS RIBBON (J202 — Lower Plane Y = 17.5 mm, Z = 13..24)
 // ----------------------------------------------------------------------------
 // J202 pads: Pin 1 (SB_CELL_0 / B0) at X=15.5 .. Pin 9 (SB_CELL_8 / B8) at X=35.5, Y=5.5
 const balColors = [0x9333ea, 0xa855f7, 0xc084fc, 0xd946ef, 0xe879f9, 0xc026d3, 0xa21caf, 0xd8b4fe, 0xf0abfc];
 const balWireCurves = [];
+const BAL_TRUNK_Y = 17.6;
+
 for (let p = 1; p <= 9; p++) {
   const tapIdx = p - 1; // Pin 1 -> B0 .. Pin 9 -> B8
   const px = pcbX(15.5 + (p - 1) * 2.50);
   const pz = pcbZ(5.5);
   const target = tapPoints[tapIdx].pos;
-  const laneZ = 18 + (9 - p) * 1.6;
-  const laneY = 18.0 + (p % 2) * 1.1;
+  const laneZ = 12.5 + (9 - p) * 1.35;
+  const tx = target.x - 1.0;
 
   const pts = [
     [px, PCB_TOP + 11.5, pz],
-    [px, PCB_TOP + 15.0, pz + 4],
-    [px, laneY, laneZ],
-    [target.x - 1.8, laneY, laneZ + 6],
+    [px, BAL_TRUNK_Y, pz],
+    [px, BAL_TRUNK_Y, laneZ],
+    [tx, BAL_TRUNK_Y, laneZ],
   ];
   if (tapPoints[tapIdx].side === 'front') {
-    pts.push([target.x - 1.8, CELL_CY + 15.0, CELL_Z_REAR + 6]);
-    pts.push([target.x - 1.8, CELL_CY + 15.0, CELL_Z_FRONT - 4]);
-    pts.push([target.x - 1.4, target.y, target.z]);
+    // Route cleanly right beside the sense wire down the exact valley seam between the two cylinders
+    pts.push([tx, BAL_TRUNK_Y, CELL_Z_REAR - 5.0]);
+    pts.push([tx, CELL_CY + 14.4, CELL_Z_REAR + 3.0]);
+    pts.push([tx, CELL_CY + 14.4, CELL_Z_FRONT + 2.4]);
+    pts.push([tx, target.y, target.z]);
   } else {
-    pts.push([target.x - 1.4, target.y + 3, target.z - 5]);
-    pts.push([target.x - 1.4, target.y, target.z]);
+    pts.push([tx, BAL_TRUNK_Y, target.z - 2.0]);
+    pts.push([tx, target.y, target.z]);
   }
-  const c = createWire(pts, 0.68, balColors[tapIdx], layerGroups.balance, 'J202');
+  const c = createWire(pts, 0.58, balColors[tapIdx], layerGroups.balance, 'J202', 2.8, 56);
   balWireCurves.push(c);
 }
+// Ribbon cable ties holding the purple Share Bus balance trunk neatly in place
+addRibbonTie(-80, BAL_TRUNK_Y, 18.0, 13.5, layerGroups.balance);
+addRibbonTie(-20, BAL_TRUNK_Y, 18.0, 13.5, layerGroups.balance);
+addRibbonTie(45,  BAL_TRUNK_Y, 18.0, 13.5, layerGroups.balance);
+
 // Active Balancing flow: High Cell 8 (B7..B8 -> J202 Pin 8/9) -> Share Bus -> Weak Cell 4 (J202 Pin 4/5 -> B3..B4)
 flowPaths.balOut = [{ curve: balWireCurves[8], rev: true }, { curve: balWireCurves[7], rev: true }];
 flowPaths.balIn  = [{ curve: balWireCurves[3], rev: false }, { curve: balWireCurves[4], rev: false }];
 
 // ----------------------------------------------------------------------------
-// 6E. 3x NTC THERMISTORS (J203 — 6-Pin JST-XH, Kapton-taped onto Cells)
+// 6E. 3x NTC THERMISTORS (J203 — Clean Twisted Pairs along Cradle Rear Rail)
 // ----------------------------------------------------------------------------
 // TS1 (Pin 1-2) -> Hücre 1, TS2 (Pin 3-4, koruma) -> Hücre 4-5 arası, TS3 (Pin 5-6) -> Hücre 8
 const ntcTargets = [
-  { name: 'NTC1 (TS1)', pinY: 20.25, cx: cellCentersX[0], cz: 78, color: 0x22c55e },
-  { name: 'NTC2 (TS2 · Koruma)', pinY: 25.25, cx: (cellCentersX[3] + cellCentersX[4]) / 2, cz: 82, color: 0x10b981 },
-  { name: 'NTC3 (TS3)', pinY: 30.25, cx: cellCentersX[7], cz: 78, color: 0x4ade80 },
+  { name: 'NTC1 (TS1)', pinY: 20.25, cx: cellCentersX[0], cz: 80, color: 0x22c55e, railZ: 40.5 },
+  { name: 'NTC2 (TS2 · Koruma)', pinY: 25.25, cx: (cellCentersX[3] + cellCentersX[4]) / 2, cz: 82, color: 0x10b981, railZ: 42.2 },
+  { name: 'NTC3 (TS3)', pinY: 30.25, cx: cellCentersX[7], cz: 80, color: 0x4ade80, railZ: 43.9 },
 ];
+const NTC_TRUNK_Y = 30.0;
 ntcTargets.forEach((ntc, idx) => {
   const sx = pcbX(5.5);
   const sz = pcbZ(ntc.pinY);
-  // Dual wire pair (green + light grey)
-  [-0.5, 0.5].forEach((off, wi) => {
-    createWire([
-      [sx, PCB_TOP + 11.5, sz + off],
-      [sx - 12, PCB_TOP + 13.0, sz + off],
-      [sx - 16, 20 + idx * 2.2, 28 + idx * 4],
-      [ntc.cx + off, CELL_CY + 16.0, 44 + idx * 3],
-      [ntc.cx + off, CELL_CY + CELL_RAD + 0.8, ntc.cz]
-    ], 0.48, wi === 0 ? ntc.color : 0xe2e8f0, layerGroups.ntc, 'J203');
-  });
+  const leftLaneX = -86.5 - idx * 2.0;
+  createTwistedPair([
+    [sx, PCB_TOP + 11.5, sz],
+    [sx, NTC_TRUNK_Y, sz],
+    [leftLaneX, NTC_TRUNK_Y, sz],
+    [leftLaneX, NTC_TRUNK_Y, ntc.railZ],
+    [ntc.cx, NTC_TRUNK_Y, ntc.railZ],
+    [ntc.cx, CELL_CY + CELL_RAD + 1.0, CELL_Z_REAR + 6],
+    [ntc.cx, CELL_CY + CELL_RAD + 1.0, ntc.cz]
+  ], 0.36, 0.38, 18 + idx * 10, ntc.color, 0xe2e8f0, layerGroups.ntc, 'J203', 3.5);
+
   // Black epoxy NTC bead + translucent amber Kapton tape
-  const bead = new THREE.Mesh(new THREE.SphereGeometry(1.8, 12, 12), MAT.icBlack);
+  const bead = new THREE.Mesh(new THREE.SphereGeometry(1.7, 12, 12), MAT.icBlack);
   bead.position.set(ntc.cx, CELL_CY + CELL_RAD + 0.8, ntc.cz);
   layerGroups.ntc.add(bead);
-  const tape = new THREE.Mesh(new THREE.BoxGeometry(10, 0.6, 15), MAT.kapton);
-  tape.position.set(ntc.cx, CELL_CY + CELL_RAD + 1.2, ntc.cz);
+  const tape = new THREE.Mesh(new THREE.BoxGeometry(10, 0.55, 15), MAT.kapton);
+  tape.position.set(ntc.cx, CELL_CY + CELL_RAD + 1.25, ntc.cz);
   layerGroups.ntc.add(tape);
   registerClickable(tape, 'J203');
 });
+addRibbonTie(-88.5, NTC_TRUNK_Y, 10, 6.5, layerGroups.ntc);
+addRibbonTie(-50,   NTC_TRUNK_Y, 42.2, 5.5, layerGroups.ntc);
+addRibbonTie(35,    NTC_TRUNK_Y, 42.2, 5.5, layerGroups.ntc);
 
 // ----------------------------------------------------------------------------
 // 6F. ISOLATED CAN BUS CABLE (J501 DB9 -> Telemetry / Aircraft Bus)
@@ -1351,7 +1478,7 @@ createWire([
   [pcbX(154.0) + 33, PCB_TOP + 6.5, pcbZ(52.0)],
   [124, PCB_TOP + 6.5, pcbZ(52.0)],
   [canBoxPos.x - 19, 13.0, canBoxPos.z]
-], 2.2, 0x0891b2, layerGroups.can, 'J501');
+], 2.2, 0x0891b2, layerGroups.can, 'J501', 6.0, 32);
 
 // ============================================================================
 // 7. CURRENT FLOW PARTICLE SYSTEM (LIVE SIMULATION MODES)
@@ -2329,18 +2456,18 @@ const guideLines = guideCorners.map(([gx, gz]) => {
   return line;
 });
 
-// --- DYNAMIC INTER-LAYER HARNESS CABLES (update smoothly with explode factor!) ---
+// --- DYNAMIC INTER-LAYER HARNESS CABLES (orthogonal perimeter routing!) ---
 const boxHarnessSpecs = [
-  // Cells -> BMS (Red B8+, Black B0-, Blue J201 Sense, Purple J202 Balance, Green J203 NTC)
-  { fromLayer: 'cells', from: [-51, 70, -20], toLayer: 'bms', to: [-69, -1, -39], r: 2.2, col: 0xef4444 },
-  { fromLayer: 'cells', from: [-51, 70,  20], toLayer: 'bms', to: [-69, -1,   4], r: 2.2, col: 0x334155 },
-  { fromLayer: 'cells', from: [ 18, 70,  20], toLayer: 'bms', to: [ 18, -1,  49], r: 1.1, col: 0x3b82f6 },
-  { fromLayer: 'cells', from: [-25, 70,  20], toLayer: 'bms', to: [-54, -1,  49], r: 1.1, col: 0xc084fc },
-  { fromLayer: 'cells', from: [-51, 69,   0], toLayer: 'bms', to: [-74, -1,  30], r: 0.85, col: 0x22c55e },
-  // BMS -> Top Lid (+ Red Stud, - Black Stud, Circular CAN Bulkhead)
-  { fromLayer: 'bms', from: [-69, 4, -39], toLayer: 'lid', to: [-58, 2, 44], r: 2.2, col: 0xef4444 },
-  { fromLayer: 'bms', from: [ 37, 4, -45], toLayer: 'lid', to: [ 58, 2, 44], r: 2.2, col: 0x1d4ed8 },
-  { fromLayer: 'bms', from: [ 72, 6,   3], toLayer: 'lid', to: [  0, 2, 44], r: 1.2, col: 0x06b6d4 },
+  // Cells -> BMS (routed cleanly along outer left & front edges so zero wires pierce through the PCB)
+  { fromLayer: 'cells', from: [-51, 70, -20], viaX: -79, viaZ: -39, toLayer: 'bms', to: [-69,  0, -39], r: 2.1, col: 0xef4444 },
+  { fromLayer: 'cells', from: [-51, 70,  20], viaX: -79, viaZ:   4, toLayer: 'bms', to: [-69,  0,   4], r: 2.1, col: 0x334155 },
+  { fromLayer: 'cells', from: [ 18, 70,  20], viaX:  18, viaZ:  56, toLayer: 'bms', to: [ 18,  0,  49], r: 1.05, col: 0x3b82f6 },
+  { fromLayer: 'cells', from: [-51, 70,  20], viaX: -54, viaZ:  56, toLayer: 'bms', to: [-54,  0,  49], r: 1.05, col: 0xc084fc },
+  { fromLayer: 'cells', from: [-51, 69,   0], viaX: -79, viaZ:  30, toLayer: 'bms', to: [-74,  0,  30], r: 0.80, col: 0x22c55e },
+  // BMS -> Top Lid (+ Red Stud, - Black Stud, Circular CAN Bulkhead routed cleanly along perimeter)
+  { fromLayer: 'bms', from: [-69, 4, -39], viaX: -76, viaZ:  44, toLayer: 'lid', to: [-58, 1, 44], r: 2.1, col: 0xef4444 },
+  { fromLayer: 'bms', from: [ 37, 4, -45], viaX:  68, viaZ:  44, toLayer: 'lid', to: [ 58, 1, 44], r: 2.1, col: 0x1d4ed8 },
+  { fromLayer: 'bms', from: [ 72, 6,   3], viaX:  76, viaZ:  54, toLayer: 'lid', to: [  0, 1, 44], r: 1.15, col: 0x06b6d4 },
 ];
 let boxWireMeshes = [];
 
@@ -2353,19 +2480,22 @@ function rebuildBoxWires() {
     lid:   boxLayerLid.position.y,
   };
   boxHarnessSpecs.forEach(sp => {
-    const p1 = new THREE.Vector3(sp.from[0], sp.from[1] + yMap[sp.fromLayer], sp.from[2]);
-    const p2 = new THREE.Vector3(sp.to[0],   sp.to[1]   + yMap[sp.toLayer],   sp.to[2]);
-    const midY = (p1.y + p2.y) / 2;
-    const curve = new THREE.CatmullRomCurve3([
-      p1,
-      new THREE.Vector3(p1.x, p1.y + Math.max(8, (p2.y - p1.y) * 0.3), p1.z),
-      new THREE.Vector3((p1.x + p2.x) / 2, midY, (p1.z + p2.z) / 2),
-      new THREE.Vector3(p2.x, p2.y - Math.max(8, (p2.y - p1.y) * 0.25), p2.z),
-      p2
-    ]);
+    const y1 = sp.from[1] + yMap[sp.fromLayer];
+    const y2 = sp.to[1]   + yMap[sp.toLayer];
+    const riseY = y1 + Math.max(6, (y2 - y1) * 0.25);
+    const dropY = y2 - Math.max(6, (y2 - y1) * 0.25);
+    const pts = [
+      [sp.from[0], y1, sp.from[2]],
+      [sp.from[0], riseY, sp.from[2]],
+      [sp.viaX, riseY, sp.from[2]],
+      [sp.viaX, dropY, sp.viaZ],
+      [sp.to[0], dropY, sp.to[2]],
+      [sp.to[0], y2, sp.to[2]],
+    ];
+    const curve = buildFilletPath(pts, 6.0);
     const mesh = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 22, sp.r, 8, false),
-      new THREE.MeshStandardMaterial({ color: sp.col, roughness: 0.45, metalness: 0.12 })
+      new THREE.TubeGeometry(curve, 36, sp.r, 10, false),
+      new THREE.MeshStandardMaterial({ color: sp.col, roughness: 0.40, metalness: 0.14 })
     );
     boxWiresGroup.add(mesh);
     boxWireMeshes.push(mesh);
