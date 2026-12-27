@@ -79,28 +79,28 @@
 
   /* Left Panel */
   .sidebar {
-    position: fixed; top: 14px; left: 14px; bottom: 72px;
+    position: fixed; top: 66px; left: 14px; bottom: 74px;
     width: 320px;
     background: var(--panel);
     border: 1px solid var(--panel-border);
     border-radius: 12px;
     backdrop-filter: blur(12px);
     display: flex; flex-direction: column;
-    z-index: 20;
+    z-index: 22;
     box-shadow: 0 12px 32px rgba(0,0,0,0.45);
     transition: transform 0.25s ease;
   }
-  .sidebar.collapsed { transform: translateX(-340px); }
+  .sidebar.collapsed { transform: translateX(-350px); }
   .sidebar-header {
-    padding: 13px 15px 10px;
+    padding: 12px 13px 10px;
     border-bottom: 1px solid var(--panel-border);
-    display: flex; justify-content: space-between; align-items: flex-start;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
   }
   .sidebar-header h1 {
-    font-size: 14px; font-weight: 700; letter-spacing: 0.2px; color: #f8fafc;
+    font-size: 13.5px; font-weight: 700; letter-spacing: 0.2px; color: #f8fafc;
   }
   .sidebar-header .meta {
-    font-size: 11px; color: var(--muted); margin-top: 2px;
+    font-size: 10.5px; color: var(--muted); margin-top: 2px;
   }
   .badge-rev {
     background: rgba(56, 189, 248, 0.16);
@@ -108,6 +108,22 @@
     border: 1px solid rgba(56, 189, 248, 0.35);
     font-size: 10px; font-weight: 700;
     padding: 2px 6px; border-radius: 4px;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .panel-close-btn {
+    background: rgba(30, 41, 59, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.38);
+    color: #e2e8f0;
+    width: 26px; height: 24px;
+    border-radius: 6px; cursor: pointer;
+    font-size: 12px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: all 0.15s;
+  }
+  .panel-close-btn:hover {
+    background: rgba(239, 68, 68, 0.25);
+    border-color: rgba(248, 113, 113, 0.7);
+    color: #fff;
   }
   .sidebar-scroll {
     flex: 1; overflow-y: auto; padding: 10px 13px 14px;
@@ -185,23 +201,25 @@
 
   /* Right Inspector Panel */
   .inspector {
-    position: fixed; top: 14px; right: 14px;
-    width: 350px; max-height: calc(100vh - 90px);
+    position: fixed; top: 66px; right: 14px;
+    width: 340px; max-height: calc(100vh - 146px);
     background: var(--panel);
     border: 1px solid var(--panel-border);
     border-radius: 12px;
     backdrop-filter: blur(12px);
-    z-index: 20;
+    z-index: 22;
     box-shadow: 0 12px 32px rgba(0,0,0,0.45);
     display: flex; flex-direction: column;
     overflow: hidden;
+    transition: transform 0.25s ease;
   }
+  .inspector.collapsed { transform: translateX(370px); }
   .inspector-head {
-    padding: 12px 14px 10px;
+    padding: 11px 13px 10px;
     border-bottom: 1px solid var(--panel-border);
-    display: flex; justify-content: space-between; align-items: center;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
   }
-  .inspector-head h2 { font-size: 13.5px; font-weight: 700; color: #f8fafc; }
+  .inspector-head h2 { font-size: 13px; font-weight: 700; color: #f8fafc; }
   .inspector-body {
     padding: 11px 14px 14px; overflow-y: auto; font-size: 12px; line-height: 1.5;
   }
@@ -270,29 +288,44 @@
   .chip.mode-sc.active  { background: #d97706; border-color: #fbbf24; }
 
   #toggle-sidebar-btn {
-    position: fixed; top: 14px; left: 14px; z-index: 19;
+    position: fixed; top: 66px; left: 14px; z-index: 21;
     background: var(--panel); border: 1px solid var(--panel-border);
-    color: #fff; padding: 7px 11px; border-radius: 8px;
+    color: #fff; padding: 7px 12px; border-radius: 9px;
     font-size: 12px; font-weight: 600; cursor: pointer;
     backdrop-filter: blur(8px); display: none;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.4);
   }
+  #toggle-sidebar-btn:hover { border-color: var(--accent); background: rgba(30, 41, 59, 0.95); }
   .sidebar.collapsed + #toggle-sidebar-btn { display: block; }
 
+  #toggle-inspector-btn {
+    position: fixed; top: 66px; right: 14px; z-index: 21;
+    background: var(--panel); border: 1px solid var(--panel-border);
+    color: #fff; padding: 7px 12px; border-radius: 9px;
+    font-size: 12px; font-weight: 600; cursor: pointer;
+    backdrop-filter: blur(8px); display: none;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+  }
+  #toggle-inspector-btn:hover { border-color: var(--accent); background: rgba(30, 41, 59, 0.95); }
+  .inspector.collapsed + #toggle-inspector-btn { display: block; }
+
   #mode-switcher {
-    position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+    position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
     background: rgba(10, 16, 28, 0.92);
     border: 1px solid rgba(56, 189, 248, 0.42);
     border-radius: 12px;
     padding: 4px;
     display: flex; gap: 4px; align-items: center;
-    z-index: 26;
+    z-index: 30;
     backdrop-filter: blur(12px);
     box-shadow: 0 8px 26px rgba(0,0,0,0.5);
+    max-width: calc(100vw - 24px);
+    overflow-x: auto;
   }
   .mode-tab {
     background: transparent; border: 1px solid transparent;
     color: #cbd5e1; font-size: 11.5px; font-weight: 700;
-    padding: 6px 12px; border-radius: 8px; cursor: pointer;
+    padding: 6px 11px; border-radius: 8px; cursor: pointer;
     white-space: nowrap; transition: all 0.18s;
   }
   .mode-tab:hover { background: rgba(30, 41, 59, 0.85); color: #fff; }
@@ -301,18 +334,69 @@
     border-color: rgba(125, 211, 252, 0.65);
     color: #fff; box-shadow: 0 2px 10px rgba(2, 132, 199, 0.45);
   }
+  .mode-tab.shot-btn {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(52, 211, 153, 0.35);
+    color: #a7f3d0;
+  }
+  .mode-tab.shot-btn:hover {
+    background: rgba(16, 185, 129, 0.3);
+    border-color: rgba(52, 211, 153, 0.75);
+    color: #fff;
+  }
   #status-banner {
-    position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
+    position: fixed; bottom: 62px; left: 50%; transform: translateX(-50%);
     background: rgba(14, 21, 33, 0.84);
     border: 1px solid rgba(148, 163, 184, 0.25);
     border-radius: 99px;
-    padding: 5px 14px; font-size: 11px; font-weight: 600;
+    padding: 4px 13px; font-size: 10.5px; font-weight: 600;
     color: #cbd5e1; z-index: 18;
     backdrop-filter: blur(8px);
     box-shadow: 0 6px 18px rgba(0,0,0,0.35);
     pointer-events: none;
     white-space: nowrap;
+    max-width: calc(100vw - 28px);
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
+
+  /* Screenshot Mode: ONLY the 3D product stays centered on screen */
+  body.screenshot-mode #mode-switcher,
+  body.screenshot-mode #status-banner,
+  body.screenshot-mode .sidebar,
+  body.screenshot-mode #toggle-sidebar-btn,
+  body.screenshot-mode .inspector,
+  body.screenshot-mode #toggle-inspector-btn,
+  body.screenshot-mode .bottom-bar,
+  body.screenshot-mode #labels-layer {
+    display: none !important;
+  }
+  #screenshot-hud {
+    position: fixed; bottom: 14px; right: 14px; z-index: 50;
+    display: none; align-items: center; gap: 6px;
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 10px; padding: 6px 8px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+    opacity: 0.32;
+    transition: opacity 0.2s ease;
+  }
+  #screenshot-hud:hover { opacity: 1; }
+  body.screenshot-mode #screenshot-hud { display: flex; }
+  body.screenshot-mode.hud-hidden #screenshot-hud { opacity: 0; pointer-events: none; }
+  .shot-chip {
+    background: rgba(30, 41, 59, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    color: #f8fafc; font-size: 11px; font-weight: 600;
+    padding: 5px 10px; border-radius: 7px; cursor: pointer;
+    white-space: nowrap; transition: all 0.15s;
+  }
+  .shot-chip:hover { background: #0284c7; border-color: #38bdf8; }
+  .shot-chip.primary { background: #059669; border-color: #34d399; }
+  .shot-chip.primary:hover { background: #10b981; }
+  .shot-chip.exit { background: rgba(185, 28, 28, 0.85); border-color: rgba(248, 113, 113, 0.55); }
+  .shot-chip.exit:hover { background: #dc2626; }
   .explode-card {
     background: rgba(15, 23, 42, 0.72);
     border: 1px solid rgba(56, 189, 248, 0.3);
@@ -335,26 +419,35 @@
 <div id="canvas-wrap"></div>
 <div id="labels-layer"></div>
 
-<!-- Master View Switcher: Kutusuz vs Kutulu (Patlatılmış / Kapalı) + Yazılar Toggle -->
+<!-- Master View Switcher: Kutusuz vs Kutulu (Patlatılmış / Kapalı) + Yazılar + Ekran Görüntüsü -->
 <div id="mode-switcher">
   <button class="mode-tab active" id="tab-bench" onclick="setSceneView('bench')">🔌 Kutusuz (Açık Kablolama)</button>
   <button class="mode-tab" id="tab-exploded" onclick="setSceneView('boxed-exploded')">📦 Kutulu · Patlatılmış Katmanlar</button>
   <button class="mode-tab" id="tab-closed" onclick="setSceneView('boxed-closed')">🔋 Kutulu · Kapalı Paket</button>
-  <div style="width:1px;height:20px;background:rgba(148,163,184,0.28);margin:0 2px;"></div>
+  <div style="width:1px;height:20px;background:rgba(148,163,184,0.28);margin:0 2px;flex-shrink:0;"></div>
   <button class="mode-tab" id="tab-labels" onclick="toggleAllLabels()" title="Devre üzerindeki 3B etiket yazılarını aç/kapa">🏷️ Yazılar: Kapalı</button>
+  <button class="mode-tab shot-btn" id="tab-screenshot" onclick="enterScreenshotMode()" title="Tüm menüleri gizle, ekstra stüdyo ışıklarıyla temiz ekran görüntüsü al">📸 Ekran Görüntüsü</button>
 </div>
 <div id="status-banner">Sol tık: Döndür · Sağ tık: Kaydır · Tekerlek: Yakınlaş · Parçaya tıkla: Pin &amp; Detay</div>
 
-<!-- Left Sidebar -->
-<aside class="sidebar" id="sidebar">
+<!-- Discreet Screenshot Mode Floating Bar (only visible on hover in screenshot mode; never included in PNG download) -->
+<div id="screenshot-hud">
+  <button class="shot-chip primary" onclick="downloadScreenshot()" title="Yüksek kaliteli, tamamen menüsüz PNG indir">📷 PNG İndir</button>
+  <button class="shot-chip" id="shot-bg-btn" onclick="cycleScreenshotBg()" title="Stüdyo arka plan rengini değiştir">☀️ Beyaz Fon</button>
+  <button class="shot-chip" onclick="toggleScreenshotHudHide()" title="Windows ekran görüntüsü için bu çubuğu da gizle (H tuşuyla geri getir)">👁️ Gizle (H)</button>
+  <button class="shot-chip exit" onclick="exitScreenshotMode()" title="Normal görünüme dön (ESC)">✕ Çık (ESC)</button>
+</div>
+
+<!-- Left Sidebar (starts collapsed by default) -->
+<aside class="sidebar collapsed" id="sidebar">
   <div class="sidebar-header">
     <div>
       <h1>8S1P LiFePO₄ BMS · 3D Görünüm</h1>
       <div class="meta">GTÜ ELM491 · 160×110 mm · 8× ANR26650M1-B</div>
     </div>
-    <div style="display:flex;gap:5px;align-items:center;">
+    <div style="display:flex;gap:5px;align-items:center;flex-shrink:0;">
       <span class="badge-rev">Rev 3.23</span>
-      <button class="btn-sm" style="padding:2px 6px;flex:0;" onclick="toggleSidebar()" title="Paneli Gizle">✕</button>
+      <button class="panel-close-btn" onclick="toggleSidebar()" title="Menüyü Kapat">✕</button>
     </div>
   </div>
   <div class="sidebar-scroll">
@@ -406,13 +499,17 @@
 <button id="toggle-sidebar-btn" onclick="toggleSidebar()">☰ Menü</button>
 
 <!-- Right Inspector -->
-<aside class="inspector" id="inspector">
+<aside class="inspector collapsed" id="inspector">
   <div class="inspector-head">
     <h2 id="insp-title">Sistem Genel Bakışı</h2>
-    <span class="badge-rev" id="insp-badge">26,4 V · 50 A</span>
+    <div style="display:flex;gap:5px;align-items:center;flex-shrink:0;">
+      <span class="badge-rev" id="insp-badge">26,4 V · 50 A</span>
+      <button class="panel-close-btn" onclick="toggleInspector()" title="Detay Panelini Kapat">✕</button>
+    </div>
   </div>
   <div class="inspector-body" id="insp-body"></div>
 </aside>
+<button id="toggle-inspector-btn" onclick="toggleInspector()">ℹ️ Detay</button>
 
 <!-- Bottom Toolbar -->
 <div class="bottom-bar">
@@ -466,13 +563,17 @@ scene.fog = new THREE.FogExp2(0x0b1220, 0.00105);
 const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 1, 2500);
 camera.position.set(-45, 225, 255);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: true
+});
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.18;
 container.appendChild(renderer.domElement);
 
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
@@ -483,11 +584,14 @@ controls.minDistance = 40;
 controls.maxPolarAngle = Math.PI * 0.92;
 controls.target.set(-5, 16, -5);
 
-// Studio lighting
-const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.95);
+// 360° Studio Lighting Rig (Normal + Extra Bright Screenshot Mode)
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.32);
+scene.add(ambientLight);
+
+const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0x334155, 1.02);
 scene.add(hemiLight);
 
-const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.22);
 dirLight.position.set(140, 290, 180);
 dirLight.castShadow = true;
 dirLight.shadow.mapSize.set(2048, 2048);
@@ -500,12 +604,24 @@ dirLight.shadow.camera.far = 700;
 dirLight.shadow.bias = -0.0005;
 scene.add(dirLight);
 
-const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.45);
-fillLight.position.set(-180, 120, -140);
+const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.52);
+fillLight.position.set(-180, 140, -160);
 scene.add(fillLight);
 
-const bottomLight = new THREE.DirectionalLight(0xfde68a, 0.35);
-bottomLight.position.set(0, -160, 40);
+const frontFillLight = new THREE.DirectionalLight(0xffffff, 0.42);
+frontFillLight.position.set(-150, 150, 240);
+scene.add(frontFillLight);
+
+const rightFillLight = new THREE.DirectionalLight(0xffffff, 0.36);
+rightFillLight.position.set(240, 140, 150);
+scene.add(rightFillLight);
+
+const backFillLight = new THREE.DirectionalLight(0xffffff, 0.30);
+backFillLight.position.set(0, 160, -260);
+scene.add(backFillLight);
+
+const bottomLight = new THREE.DirectionalLight(0xfef3c7, 0.44);
+bottomLight.position.set(0, -180, 50);
 scene.add(bottomLight);
 
 // Subtle workbench plane & grid
@@ -2566,6 +2682,9 @@ function showAllLayers() {
 function toggleSidebar() {
   document.getElementById('sidebar').classList.toggle('collapsed');
 }
+function toggleInspector() {
+  document.getElementById('inspector').classList.toggle('collapsed');
+}
 
 // ============================================================================
 // 11. RAYCASTING (CLICK ANY COMPONENT/WIRE/CELL TO INSPECT)
@@ -2578,6 +2697,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
   downPos = { x: e.clientX, y: e.clientY };
 });
 renderer.domElement.addEventListener('pointerup', e => {
+  if (typeof screenshotMode !== 'undefined' && screenshotMode) return;
   const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
   if (dist > 5) return; // Ignore orbit drag
   pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
@@ -2590,6 +2710,7 @@ renderer.domElement.addEventListener('pointerup', e => {
     while (obj) { if (!obj.visible) { vis = false; break; } obj = obj.parent; }
     if (vis && h.object.userData.infoKey) {
       showInspector(h.object.userData.infoKey);
+      document.getElementById('inspector').classList.remove('collapsed');
       break;
     }
   }
@@ -3452,6 +3573,135 @@ function setSceneView(viewMode) {
 }
 
 applyExplodeFactor(1.0);
+
+// ============================================================================
+// 11C. SCREENSHOT MODE (PRODUCT ONLY + EXTRA 360° STUDIO LIGHTING)
+// ============================================================================
+let screenshotMode = false;
+let shotBgIdx = 0;
+const SHOT_BACKGROUNDS = [
+  { hex: 0xf8fafc, label: '☀️ Beyaz Fon' },
+  { hex: 0xe2e8f0, label: '🌤️ Açık Gri Fon' },
+  { hex: 0x1e293b, label: '🌙 Stüdyo Koyu' },
+];
+const NORMAL_FOG = scene.fog;
+
+function applyStudioLighting(extraBright) {
+  if (extraBright) {
+    // High-key 360° softbox studio rig — zero dark faces, zero harsh shadows
+    ambientLight.intensity = 0.72;
+    hemiLight.color.setHex(0xffffff);
+    hemiLight.groundColor.setHex(0xe2e8f0);
+    hemiLight.intensity = 0.95;
+
+    dirLight.intensity = 1.10;
+    dirLight.castShadow = false; // No dark black shadow patches over components
+    fillLight.color.setHex(0xffffff);
+    fillLight.intensity = 0.80;
+    frontFillLight.intensity = 0.82;
+    rightFillLight.intensity = 0.75;
+    backFillLight.intensity = 0.70;
+    bottomLight.color.setHex(0xffffff);
+    bottomLight.intensity = 0.72;
+
+    renderer.toneMappingExposure = 1.34;
+    // Slightly lift dark anodized aluminum, MOSFETs, holders & heatsink materials so nothing looks dark
+    MAT_BOX.aluDark.color.setHex(0x525c70);
+    MAT_BOX.aluLid.color.setHex(0x475166);
+    MAT_BOX.aluFin.color.setHex(0x3a4354);
+    MAT_BOX.rubberBlack.color.setHex(0x333945);
+    MAT.icBlack.color.setHex(0x2e3545);
+    dsgMosMat.color.setHex(0x2e3545);
+    MAT.darkPlastic.color.setHex(0x364054);
+    MAT.jstBlack.color.setHex(0x384152);
+    MAT.holder.color.setHex(0x333f54);
+    MAT.ferrite.color.setHex(0x424a59);
+    trafoMat.color.setHex(0x424a59);
+  } else {
+    ambientLight.intensity = 0.32;
+    hemiLight.color.setHex(0xf0f9ff);
+    hemiLight.groundColor.setHex(0x334155);
+    hemiLight.intensity = 1.02;
+
+    dirLight.intensity = 1.22;
+    dirLight.castShadow = true;
+    fillLight.color.setHex(0xe0f2fe);
+    fillLight.intensity = 0.52;
+    frontFillLight.intensity = 0.42;
+    rightFillLight.intensity = 0.36;
+    backFillLight.intensity = 0.30;
+    bottomLight.color.setHex(0xfef3c7);
+    bottomLight.intensity = 0.44;
+
+    renderer.toneMappingExposure = 1.18;
+    MAT_BOX.aluDark.color.setHex(0x3b4252);
+    MAT_BOX.aluLid.color.setHex(0x2e3440);
+    MAT_BOX.aluFin.color.setHex(0x222731);
+    MAT_BOX.rubberBlack.color.setHex(0x18181b);
+    MAT.icBlack.color.setHex(0x171a21);
+    dsgMosMat.color.setHex(0x171a21);
+    MAT.darkPlastic.color.setHex(0x1e2430);
+    MAT.jstBlack.color.setHex(0x242933);
+    MAT.holder.color.setHex(0x1b2330);
+    MAT.ferrite.color.setHex(0x2b303a);
+    trafoMat.color.setHex(0x2b303a);
+  }
+}
+
+function enterScreenshotMode() {
+  screenshotMode = true;
+  document.body.classList.add('screenshot-mode');
+  document.body.classList.remove('hud-hidden');
+  bench.visible = false;
+  grid.visible = false;
+  scene.fog = null;
+  const bg = SHOT_BACKGROUNDS[shotBgIdx];
+  scene.background = new THREE.Color(bg.hex);
+  document.getElementById('shot-bg-btn').innerText = bg.label;
+  applyStudioLighting(true);
+}
+
+function exitScreenshotMode() {
+  if (!screenshotMode) return;
+  screenshotMode = false;
+  document.body.classList.remove('screenshot-mode', 'hud-hidden');
+  bench.visible = true;
+  grid.visible = true;
+  scene.fog = NORMAL_FOG;
+  scene.background = new THREE.Color(0x0b1220);
+  applyStudioLighting(false);
+}
+
+function cycleScreenshotBg() {
+  shotBgIdx = (shotBgIdx + 1) % SHOT_BACKGROUNDS.length;
+  const bg = SHOT_BACKGROUNDS[shotBgIdx];
+  scene.background = new THREE.Color(bg.hex);
+  document.getElementById('shot-bg-btn').innerText = bg.label;
+}
+
+function toggleScreenshotHudHide() {
+  if (!screenshotMode) return;
+  document.body.classList.toggle('hud-hidden');
+}
+
+function downloadScreenshot() {
+  renderer.render(scene, camera);
+  const dataUrl = renderer.domElement.toDataURL('image/png');
+  const a = document.createElement('a');
+  const modeTag = activeSceneView === 'bench' ? 'Kutusuz' : (currentExplode >= 0.15 ? 'Kutulu_Patlatilmis' : 'Kutulu_Kapali');
+  a.download = `BMS_8S1P_Rev3_23_${modeTag}.png`;
+  a.href = dataUrl;
+  a.click();
+}
+
+window.addEventListener('keydown', e => {
+  if (!screenshotMode) return;
+  if (e.key === 'Escape') {
+    exitScreenshotMode();
+  } else if (e.key === 'h' || e.key === 'H') {
+    toggleScreenshotHudHide();
+  }
+});
 
 // ============================================================================
 // 12. RENDER LOOP & RESIZE
